@@ -1,0 +1,41 @@
+---
+name: agares-motion-skill
+description: >-
+  Pure high-density motion-graphics component library Skill (9 cinematic
+  OrenCut-level Canvas components across 6 skins, live browser preview,
+  form-based text/number editing, WebM export, and machine-readable catalog.json).
+---
+
+# Agares Skill 组件动效库（`agares-motion-skill`）
+
+纯粹的高视觉密度动效组件库 Skill，包含 15 款大片级动效组件（`#01`～`#15`）：
+- `#01` 斜向缩略图墙 + 巨字爆发 + 悬浮增长曲线（`hero-wall`）
+- `#02` 黑栏推进 + 巨型章节号落下 + 白页标题揭示（`chapter-slam`）
+- `#03` 3×3 工具矩阵卡片墙 + 焦点放大高亮（`grid-matrix`）
+- `#04` 蓝白斜体巨型数字冲刺 + 荧光黄签砸落（`kinetic-counter`）
+- `#05` 极客白板成本算账 + 红线划旧 + 紫标底价（`cost-formula`）
+- `#06` 对角斜切双色舞台 + VS 徽章红绿对决（`duel-split`）
+- `#07` 极客终端逐行实跑 + 绿色 PASS 印章（`terminal-hud`）
+- `#08` 流程卡逐项打勾 + 红色印章弹性砸落（`stamp-checklist`）
+- `#09` 立体渐变柱状图冲顶 + 冠军光柱标注（`bar-race`）
+- `#10` 3D 透视三联屏展示 + 主视觉焦点居中（`hero-triptych`）
+- `#11` 暗切亮 4 节点架构流 + 动态箭头串联（`node-flow`）
+- `#12` 双屏真聊天框对比（普通问法 vs 套 Skill）（`chat-duel`）
+- `#13` 环形仪表盘评分爆表 + 三维进度条体检（`ring-gauge`）
+- `#14` 3D 等轴测四层结构堆叠 + L3 金签聚焦（`layer-stack`）
+- `#15` 全屏界面推镜 + 青色 HUD 指示线标注（`hud-callout`）
+
+## 页面结构
+- `index.html`：三列可视化缩略图展厅（点击画面直接播放 60fps 动效，点右下角跳 Studio）
+- `studio.html`：三栏在线编辑器（`?id=01&ar=16:9&skin=obsidian-dark`，表单实时改字改数 + 导出 WebM / 复制 `scenes.json`）
+- `catalog.json`：机器可读组件清单
+
+## 给 AI Agent 的调用方式
+1. 读取根目录 `catalog.json` 获取 `components`（`id`: `"01"`～`"09"`）与对应 `defaultData` 字段结构；
+2. 输出匹配该组件 `type` 的 `scenes.json`，或在浏览器中通过 `window.warmOrangeStudio` 接口直接改字并导出：
+
+```js
+window.warmOrangeStudio.selectComponent('01');
+window.warmOrangeStudio.updateInputs({ bigNumber: 128, metricLine: '涨粉 +86,400' });
+await window.warmOrangeStudio.exportWebM('hero_wall');
+```
