@@ -275,8 +275,9 @@
       <div>
         <h1>Agares Skill 组件动效库</h1>
         <p class="head-sub">
-          <span>点击画面直接播放 60fps 动效，点右下角进入 Studio 改字导出。</span>
+          <span>1 个 Skill 内置 15 款大片级动效组件：点击画面直接播放，点右下角进 Studio 改字导出。</span>
           <a href="studio.html">打开 Studio</a>
+          <button type="button" id="copyInstallBtn" class="pill" style="padding:3px 10px;font-size:12px;border-color:#ff7a24;color:#ff7a24">📋 复制 AI 安装指令</button>
           <a href="SKILL.md" target="_blank">SKILL.md</a>
           <a href="catalog.json" target="_blank">catalog.json</a>
         </p>
@@ -441,6 +442,19 @@
       }
 
       document.getElementById('searchInput').oninput = renderGrid;
+      const copyInstallBtn = document.getElementById('copyInstallBtn');
+      if (copyInstallBtn) {
+        copyInstallBtn.onclick = async () => {
+          const cmd = '请在 GitHub 搜索并安装这个 Skill：junzixie/agares-motion-skill';
+          try { await navigator.clipboard.writeText(cmd); } catch {
+            const ta = document.createElement('textarea');
+            ta.value = cmd; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); ta.remove();
+          }
+          copyInstallBtn.textContent = '✓ 已复制安装指令';
+          setTimeout(() => { copyInstallBtn.textContent = '📋 复制 AI 安装指令'; }, 2200);
+        };
+      }
       renderPills();
       renderGrid();
     })();

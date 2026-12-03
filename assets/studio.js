@@ -419,10 +419,22 @@
 
     $('exportBtn').onclick = async () => {
       try {
-        const name = mode === 'reel' ? 'warm_orange_5scenes_reel' : `warm_orange_${activeCompId}_${getComp(activeCompId).type}`;
+        const name = mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`;
         await engine.exportWebM(name, setStatus);
       } catch (err) { setStatus(err.message); }
     };
+
+    const exportPngBtn = $('exportPngBtn');
+    if (exportPngBtn) {
+      exportPngBtn.onclick = () => {
+        const name = mode === 'reel' ? 'agares_frame' : `agares_${activeCompId}_${getComp(activeCompId).type}`;
+        const a = document.createElement('a');
+        a.href = $('stage').toDataURL('image/png');
+        a.download = `${name}.png`;
+        a.click();
+        setStatus(`已保存当前帧高清 PNG：${name}.png（可直接做封面或图文卡）`);
+      };
+    }
 
     $('copyJsonBtn').onclick = () => copyText(JSON.stringify(buildCurrentProject(), null, 2), '已复制 scenes.json');
     $('copyAiBtn').onclick = () => {
