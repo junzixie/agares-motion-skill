@@ -1,5 +1,5 @@
 /* Warm Orange Motion Skill — Flagship 60fps Canvas Motion Graphics Engine
- * 9 high-density cinematic components inspired by OrenCut / Keynote / FredTalk.
+ * 20 high-density cinematic components inspired by OrenCut / Keynote / FredTalk.
  * Pure Canvas2D, zero dependencies, deterministic renderAt(tSec) + WebM export.
  */
 (function (global) {
@@ -60,6 +60,8 @@
       this.timeline = [];
       this.totalDuration = 4.0;
       this.sfxEnabled = false;
+      this.showSafeZone = false;
+      this._isExporting = false;
       this.audioCtx = null;
       this.lastCueKey = '';
       this.playing = true;
@@ -91,6 +93,66 @@
         this.project.skin = skinId;
         this.renderAt(this.curTime);
       }
+    }
+
+    setSafeZone(enabled) {
+      this.showSafeZone = !!enabled;
+      this.renderAt(this.curTime);
+    }
+
+    drawSafeZoneOverlay(W, H, isP) {
+      if (!this.showSafeZone || this._isExporting) return;
+      const ctx = this.ctx;
+      ctx.save();
+      if (isP) {
+        // 9:16 抖音/小红书遮挡参考区：顶部 150px、右侧 155px、底部 330px
+        const topH = 150, rightW = 155, botH = 330;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+        ctx.fillRect(0, 0, W, topH);
+        ctx.fillRect(W - rightW, topH, rightW, H - topH - botH);
+        ctx.fillRect(0, H - botH, W, botH);
+
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.92)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 10]);
+        ctx.strokeRect(24, topH, W - rightW - 24, H - topH - botH);
+        ctx.setLineDash([]);
+
+        ctx.font = `800 24px ${CN_FONT}`;
+        ctx.fillStyle = '#FCA5A5';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('顶部状态/搜索栏遮挡区（150px）', W / 2, topH / 2);
+        ctx.fillText('底部文案 / 字幕 / 进度条遮挡区（330px）', W / 2, H - botH / 2);
+        ctx.save();
+        ctx.translate(W - rightW / 2, H * 0.56);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('右侧点赞评论栏遮挡区（155px）', 0, 0);
+        ctx.restore();
+
+        ctx.fillStyle = '#4ADE80';
+        ctx.textAlign = 'left';
+        ctx.fillText('✓ 9:16 安全展示区（导出时红线自动隐藏）', 44, topH + 34);
+      } else {
+        // 16:9 横屏 5% 边距安全参考框 + 底部字幕区
+        const mx = Math.round(W * 0.05), my = Math.round(H * 0.05), botH = 128;
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
+        ctx.fillRect(0, H - botH, W, botH);
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([12, 10]);
+        ctx.strokeRect(mx, my, W - mx * 2, H - my - botH);
+        ctx.setLineDash([]);
+        ctx.font = `800 22px ${CN_FONT}`;
+        ctx.fillStyle = '#4ADE80';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('✓ 16:9 安全区（导出自动隐藏）', mx + 16, my + 14);
+        ctx.fillStyle = '#FCA5A5';
+        ctx.textAlign = 'center';
+        ctx.fillText('底部字幕区参考线', W / 2, H - botH + 12);
+      }
+      ctx.restore();
     }
 
     rebuildTimeline() {
@@ -261,7 +323,7 @@
     }
 
     /* =====================================================================
-     * 9 FLAGSHIP CINEMATIC MOTION COMPONENTS
+     * 20 FLAGSHIP CINEMATIC MOTION COMPONENTS
      * ===================================================================== */
 
     // #01: 斜向卡片墙 + 巨字爆发 + 悬浮折线图 (hero-wall)
@@ -1516,6 +1578,592 @@
       ctx.restore();
     }
 
+    // #16: 网页/公告证据荧光笔划重点 + 信源印章 (evidence-highlight)
+    drawEvidenceHighlight(d, localT, W, H, skin, isP) {
+      const ctx = this.ctx;
+      this.drawGridBg(W, H, skin, localT);
+
+      const cardW = isP ? W - 110 : 1480;
+      const cardH = isP ? 1040 : 720;
+      const cx = (W - cardW) / 2;
+      const cy = (H - cardH) / 2 - (isP ? 50 : 22);
+      const enterP = easeOutExpo(localT / 0.45);
+      const scale = 0.94 + 0.06 * enterP;
+
+      ctx.save();
+      ctx.globalAlpha = enterP;
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-W / 2, -H / 2);
+
+      // Document window container
+      const cardFill = skin.isLight ? '#FFFFFF' : skin.surface;
+      this.drawSoftShadowCard(cx, cy, cardW, cardH, 24, cardFill, skin.border, 2.5);
+
+      // Browser chrome top bar
+      const barH = 68;
+      ctx.fillStyle = skin.isLight ? '#EEF2F7' : skin.surface2;
+      this.rr(cx, cy, cardW, barH, 24);
+      ctx.fill();
+      ctx.fillRect(cx, cy + barH - 22, cardW, 22);
+
+      const dots = ['#FF5F56', '#FFBD2E', '#27C93F'];
+      dots.forEach((col, i) => {
+        ctx.beginPath();
+        ctx.arc(cx + 34 + i * 26, cy + barH / 2, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+      });
+
+      // URL pill
+      const urlX = cx + 130, urlW = cardW - 166;
+      this.rr(urlX, cy + 14, urlW, 40, 10);
+      ctx.fillStyle = skin.isLight ? '#FFFFFF' : 'rgba(0,0,0,0.28)';
+      ctx.fill();
+      ctx.font = `700 20px ${MONO_FONT}`;
+      ctx.fillStyle = skin.muted;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText('🔒  ' + (d.source || 'github.com/junzixie/agares-motion-skill'), urlX + 18, cy + 34, urlW - 36);
+
+      // Document heading
+      const padX = isP ? 46 : 64;
+      const titleY = cy + barH + (isP ? 62 : 58);
+      ctx.font = `900 ${isP ? 40 : 44}px ${CN_FONT}`;
+      ctx.fillStyle = skin.ink;
+      ctx.fillText(d.docTitle || '官方发布日志 · 核心更新说明', cx + padX, titleY, cardW - padX * 2);
+
+      // Divider line
+      ctx.fillStyle = skin.border;
+      ctx.fillRect(cx + padX, titleY + 38, cardW - padX * 2, 2);
+
+      // Evidence lines with highlighter sweep
+      const lines = (Array.isArray(d.lines) && d.lines.length) ? d.lines.slice(0, 4) : [
+        '新增 5 款高频刚需动效组件（全库共 20 款）',
+        '支持一键粘贴 scenes.json 批量连播与整片导出',
+        '内置 9:16 竖屏安全区红线，避开抖音小红书遮挡',
+      ];
+      const hiIdx = Math.max(0, Math.min(lines.length - 1, Number(d.highlightIndex) || 0));
+      const rowY0 = titleY + (isP ? 120 : 106);
+      const rowGap = isP ? 190 : 142;
+
+      lines.forEach((txt, i) => {
+        const ry = rowY0 + i * rowGap;
+        const isHi = i === hiIdx;
+        const rowP = easeOutExpo((localT - 0.25 - i * 0.22) / 0.4);
+        const sweepP = isHi ? easeOutExpo((localT - 0.85) / 0.55) : 0;
+
+        ctx.save();
+        ctx.globalAlpha = rowP;
+        const rowH = isP ? 130 : 102;
+        const rx = cx + padX;
+        const rw = cardW - padX * 2;
+
+        // Subtle card backing
+        this.rr(rx, ry - 20, rw, rowH, 16);
+        ctx.fillStyle = isHi
+          ? (skin.isLight ? 'rgba(255, 233, 73, 0.16)' : 'rgba(250, 204, 21, 0.10)')
+          : (skin.isLight ? '#F8FAFC' : 'rgba(255,255,255,0.03)');
+        ctx.fill();
+
+        // Highlighter brush sweep on focus row
+        if (isHi && sweepP > 0.01) {
+          this.rr(rx, ry - 20, rw * sweepP, rowH, 16);
+          ctx.fillStyle = skin.hlBg;
+          ctx.globalAlpha = rowP * (skin.isLight ? 0.78 : 0.90);
+          ctx.fill();
+          ctx.globalAlpha = rowP;
+
+          // Left accent marker bar
+          this.rr(rx, ry - 20, 10, rowH, 5);
+          ctx.fillStyle = skin.accent;
+          ctx.fill();
+        }
+
+        // Index badge
+        ctx.font = `900 ${isP ? 26 : 24}px ${MONO_FONT}`;
+        ctx.fillStyle = isHi && sweepP > 0.35 ? skin.hlText : skin.accent;
+        ctx.fillText(`0${i + 1}`, rx + 26, ry + rowH / 2 - 20);
+
+        // Text
+        ctx.font = `${isHi ? 900 : 700} ${isP ? 32 : 34}px ${CN_FONT}`;
+        ctx.fillStyle = isHi && sweepP > 0.35 ? skin.hlText : (isHi ? skin.ink : skin.muted);
+        ctx.fillText(String(txt), rx + 84, ry + rowH / 2 - 20, rw - 110);
+        ctx.restore();
+      });
+
+      // Official verified stamp slamming onto bottom-right
+      const stP = easeOutBack((localT - 1.45) / 0.38);
+      if (localT > 1.42) {
+        const sx = cx + cardW - (isP ? 170 : 210);
+        const sy = cy + cardH - (isP ? 120 : 106);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(-0.14);
+        ctx.scale(2.1 - 1.1 * clamp01(stP), 2.1 - 1.1 * clamp01(stP));
+        ctx.globalAlpha = clamp01((localT - 1.42) / 0.16);
+        this.rr(-118, -42, 236, 84, 14);
+        ctx.fillStyle = 'rgba(239,68,68,0.12)';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = skin.neg;
+        ctx.stroke();
+        ctx.font = `900 34px ${CN_FONT}`;
+        ctx.fillStyle = skin.neg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(d.stamp || '一手实测', 0, 2);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // #17: 高饱和色卡斜扫转场 + 巨字重拍 (color-wipe)
+    drawColorWipe(d, localT, W, H, skin, isP) {
+      const ctx = this.ctx;
+      // Base dark backdrop before wipe
+      ctx.fillStyle = '#090B10';
+      ctx.fillRect(0, 0, W, H);
+
+      const wipe1 = easeOutExpo(localT / 0.42);
+      const wipe2 = easeOutExpo((localT - 0.14) / 0.48);
+
+      // Diagonal high-saturation wipe bands
+      const bandColor1 = skin.accent;
+      const bandColor2 = skin.hlBg;
+      const slant = isP ? 220 : 340;
+
+      ctx.save();
+      ctx.beginPath();
+      const x1 = -slant + (W + slant * 2) * wipe1;
+      ctx.moveTo(-slant, 0);
+      ctx.lineTo(x1, 0);
+      ctx.lineTo(x1 - slant, H);
+      ctx.lineTo(-slant * 2, H);
+      ctx.closePath();
+      ctx.fillStyle = bandColor1;
+      ctx.fill();
+
+      ctx.beginPath();
+      const x2 = -slant + (W + slant * 2) * wipe2;
+      ctx.moveTo(-slant, 0);
+      ctx.lineTo(x2, 0);
+      ctx.lineTo(x2 - slant, H);
+      ctx.lineTo(-slant * 2, H);
+      ctx.closePath();
+      ctx.fillStyle = bandColor2;
+      ctx.fill();
+      ctx.restore();
+
+      // Subtle bold halftone / diagonal speed stripes
+      ctx.save();
+      ctx.globalAlpha = 0.08 * wipe2;
+      ctx.fillStyle = '#000000';
+      for (let i = -2; i < 14; i++) {
+        const sx = i * 190 + ((localT * 120) % 190);
+        ctx.beginPath();
+        ctx.moveTo(sx, 0); ctx.lineTo(sx + 48, 0);
+        ctx.lineTo(sx - 180, H); ctx.lineTo(sx - 228, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Center kinetic typography
+      const inkCol = skin.hlText || '#090B10';
+      const txtP = easeOutBack((localT - 0.34) / 0.42);
+      const kickP = easeOutExpo((localT - 0.25) / 0.32);
+
+      // Kicker pill
+      ctx.save();
+      ctx.globalAlpha = kickP;
+      const kw = isP ? 360 : 390, kh = 54;
+      const ky = H * 0.5 - (isP ? 210 : 185);
+      this.rr((W - kw) / 2, ky, kw, kh, 999);
+      ctx.fillStyle = inkCol;
+      ctx.fill();
+      ctx.font = `900 24px ${MONO_FONT}`;
+      ctx.fillStyle = bandColor2;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.kicker || 'NEXT · 核心转折', W / 2, ky + kh / 2 + 1);
+      ctx.restore();
+
+      // Main headline slam
+      ctx.save();
+      ctx.translate(W / 2, H * 0.5 - (isP ? 40 : 18));
+      const sc = 0.72 + 0.28 * txtP;
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = clamp01((localT - 0.32) / 0.16);
+      ctx.font = `900 ${isP ? 104 : 138}px ${CN_FONT}`;
+      ctx.fillStyle = inkCol;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.headline || '别再手搓动画了', 0, 0, W - 120);
+      ctx.restore();
+
+      // Sub + beat tag
+      const subP = easeOutExpo((localT - 0.62) / 0.36);
+      ctx.save();
+      ctx.globalAlpha = subP;
+      ctx.font = `800 ${isP ? 34 : 38}px ${CN_FONT}`;
+      ctx.fillStyle = inkCol;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.sub || '高饱和色卡快切 · 瞬间拉回注意力', W / 2, H * 0.5 + (isP ? 90 : 108), W - 140);
+
+      // Corner beat tag
+      const tw = 240, th = 48;
+      this.rr((W - tw) / 2, H * 0.5 + (isP ? 165 : 176), tw, th, 10);
+      ctx.strokeStyle = inkCol;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.font = `900 22px ${MONO_FONT}`;
+      ctx.fillText(d.tag || '0.8s 视觉重拍', W / 2, H * 0.5 + (isP ? 189 : 200));
+      ctx.restore();
+    }
+
+    // #18: 大字金句弹性暴击 + 关键词反白高亮 (quote-impact)
+    drawQuoteImpact(d, localT, W, H, skin, isP) {
+      const ctx = this.ctx;
+      this.drawGridBg(W, H, skin, localT);
+
+      const boxW = isP ? W - 110 : 1480;
+      const boxH = isP ? 980 : 660;
+      const bx = (W - boxW) / 2;
+      const by = (H - boxH) / 2 - (isP ? 45 : 22);
+      const enterP = easeOutExpo(localT / 0.42);
+
+      ctx.save();
+      ctx.globalAlpha = enterP;
+      this.drawSoftShadowCard(bx, by, boxW, boxH, 28, skin.surface, skin.border, 2.5);
+
+      // Giant decorative quotation mark
+      ctx.font = `900 ${isP ? 320 : 380}px Georgia, serif`;
+      ctx.fillStyle = skin.accent;
+      ctx.globalAlpha = enterP * 0.14;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('“', bx + 36, by - 36);
+      ctx.restore();
+
+      // Eyebrow tag
+      const padX = isP ? 56 : 96;
+      const eyeP = easeOutExpo((localT - 0.12) / 0.32);
+      ctx.save();
+      ctx.globalAlpha = eyeP;
+      this.rr(bx + padX, by + (isP ? 64 : 58), 320, 44, 999);
+      ctx.fillStyle = skin.isLight ? 'rgba(15,23,42,0.07)' : 'rgba(255,255,255,0.08)';
+      ctx.fill();
+      ctx.font = `900 21px ${MONO_FONT}`;
+      ctx.fillStyle = skin.accent;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.eyebrow || 'KEY INSIGHT · 核心观点', bx + padX + 20, by + (isP ? 86 : 80));
+      ctx.restore();
+
+      // Line 1 & Line 2
+      const l1P = easeOutExpo((localT - 0.25) / 0.4);
+      const l2P = easeOutExpo((localT - 0.52) / 0.4);
+      const hiP = easeOutBack((localT - 0.85) / 0.42);
+
+      const baseY = by + (isP ? 250 : 210);
+      const stepY = isP ? 145 : 118;
+
+      ctx.save();
+      ctx.globalAlpha = l1P;
+      ctx.font = `900 ${isP ? 64 : 74}px ${CN_FONT}`;
+      ctx.fillStyle = skin.ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.line1 || '问题从来不在 AI 笨', bx + padX, baseY + (1 - l1P) * 32, boxW - padX * 2);
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = l2P;
+      ctx.font = `800 ${isP ? 56 : 64}px ${CN_FONT}`;
+      ctx.fillStyle = skin.muted;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.line2 || '而在你没给它一套', bx + padX, baseY + stepY + (1 - l2P) * 32, boxW - padX * 2);
+      ctx.restore();
+
+      // Highlight keyword inverted block slam
+      const kw = String(d.highlightWord || '锁死坐标的组件库');
+      ctx.save();
+      const kwY = baseY + stepY * 2 + (isP ? 26 : 16);
+      ctx.font = `900 ${isP ? 70 : 84}px ${CN_FONT}`;
+      const kwW = Math.min(boxW - padX * 2, ctx.measureText(kw).width + 58);
+      const kwH = isP ? 116 : 124;
+      ctx.translate(bx + padX + kwW / 2, kwY);
+      const sc = 0.78 + 0.22 * hiP;
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = clamp01((localT - 0.82) / 0.16);
+      this.rr(-kwW / 2, -kwH / 2, kwW, kwH, 18);
+      ctx.fillStyle = skin.hlBg;
+      ctx.fill();
+      ctx.fillStyle = skin.hlText;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(kw, 0, 2, kwW - 32);
+      ctx.restore();
+
+      // Author footer
+      const auP = easeOutExpo((localT - 1.25) / 0.35);
+      ctx.save();
+      ctx.globalAlpha = auP;
+      ctx.font = `700 ${isP ? 28 : 28}px ${CN_FONT}`;
+      ctx.fillStyle = skin.muted;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.author || '— 10号暖橙极客 · 实测复盘', bx + boxW - padX, by + boxH - 58);
+      ctx.restore();
+    }
+
+    // #19: 4 阶段时间轴 / 演进路线图 (timeline-roadmap)
+    drawTimelineRoadmap(d, localT, W, H, skin, isP) {
+      const ctx = this.ctx;
+      this.drawGridBg(W, H, skin, localT);
+
+      const headP = easeOutExpo(localT / 0.38);
+      ctx.save();
+      ctx.globalAlpha = headP;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 22px ${MONO_FONT}`;
+      ctx.fillStyle = skin.accent;
+      ctx.fillText(d.eyebrow || 'ROADMAP · 演进路线', W / 2, isP ? 220 : 128);
+      ctx.font = `900 ${isP ? 56 : 64}px ${CN_FONT}`;
+      ctx.fillStyle = skin.ink;
+      ctx.fillText(d.heading || '4 步跑通开源组件库涨粉闭环', W / 2, isP ? 295 : 198, W - 120);
+      ctx.restore();
+
+      const steps = (Array.isArray(d.steps) && d.steps.length) ? d.steps.slice(0, 4) : [
+        { time: 'DAY 1', title: '15 款组件上线', desc: '在线展厅零门槛破冰' },
+        { time: 'DAY 3', title: 'JSON 批量连播', desc: '打通 AI 整片工作流' },
+        { time: 'DAY 7', title: '扩充至 20 款', desc: '补齐证据与金句镜头' },
+        { time: 'DAY 14', title: '开源持续迭代', desc: 'Star 与铁粉滚雪球' },
+      ];
+      const n = steps.length;
+      const lineProg = easeInOut((localT - 0.25) / 1.6);
+
+      if (!isP) {
+        // Horizontal 16:9 timeline
+        const x0 = 180, x1 = W - 180, lineY = H * 0.50;
+        const span = (x1 - x0) / Math.max(1, n - 1);
+
+        // Track background + animated accent line
+        ctx.fillStyle = skin.border;
+        this.rr(x0, lineY - 4, x1 - x0, 8, 4); ctx.fill();
+        ctx.fillStyle = skin.accent;
+        this.rr(x0, lineY - 4, (x1 - x0) * lineProg, 8, 4); ctx.fill();
+
+        steps.forEach((st, i) => {
+          const nx = x0 + i * span;
+          const isLast = i === n - 1;
+          const p = easeOutBack((localT - 0.35 - i * 0.34) / 0.42);
+          if (localT < 0.32 + i * 0.34) return;
+
+          // Node dot + ring
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(nx, lineY, isLast ? 24 : 18, 0, Math.PI * 2);
+          ctx.fillStyle = isLast ? skin.hlBg : skin.accent;
+          ctx.fill();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = skin.bg;
+          ctx.stroke();
+
+          // Card alternating above/below or clean below
+          const cardW = 350, cardH = 220;
+          const cy = i % 2 === 0 ? lineY - cardH - 52 : lineY + 52;
+          const cx = Math.max(56, Math.min(W - cardW - 56, nx - cardW / 2));
+
+          ctx.globalAlpha = clamp01(p);
+          this.drawSoftShadowCard(
+            cx, cy, cardW, cardH, 20,
+            isLast ? skin.surface2 : skin.surface,
+            isLast ? skin.accent : skin.border,
+            isLast ? 3.5 : 2
+          );
+
+          // Time pill
+          this.rr(cx + 24, cy + 24, 128, 36, 999);
+          ctx.fillStyle = isLast ? skin.hlBg : (skin.isLight ? 'rgba(37,99,235,0.10)' : 'rgba(255,255,255,0.08)');
+          ctx.fill();
+          ctx.font = `900 20px ${MONO_FONT}`;
+          ctx.fillStyle = isLast ? skin.hlText : skin.accent;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(st.time || `STEP ${i + 1}`, cx + 88, cy + 42);
+
+          ctx.textAlign = 'left';
+          ctx.font = `900 32px ${CN_FONT}`;
+          ctx.fillStyle = skin.ink;
+          ctx.fillText(st.title || '', cx + 24, cy + 108, cardW - 48);
+
+          ctx.font = `600 23px ${CN_FONT}`;
+          ctx.fillStyle = skin.muted;
+          ctx.fillText(st.desc || '', cx + 24, cy + 158, cardW - 48);
+          ctx.restore();
+        });
+      } else {
+        // Vertical 9:16 timeline (respects safe zone on right & bottom)
+        const lx = 112, y0 = 470, y1 = 1430;
+        const span = (y1 - y0) / Math.max(1, n - 1);
+
+        ctx.fillStyle = skin.border;
+        this.rr(lx - 4, y0, 8, y1 - y0, 4); ctx.fill();
+        ctx.fillStyle = skin.accent;
+        this.rr(lx - 4, y0, 8, (y1 - y0) * lineProg, 4); ctx.fill();
+
+        steps.forEach((st, i) => {
+          const ny = y0 + i * span;
+          const isLast = i === n - 1;
+          const p = easeOutExpo((localT - 0.32 - i * 0.32) / 0.4);
+          if (localT < 0.30 + i * 0.32) return;
+
+          ctx.save();
+          ctx.globalAlpha = p;
+          ctx.beginPath();
+          ctx.arc(lx, ny, isLast ? 22 : 16, 0, Math.PI * 2);
+          ctx.fillStyle = isLast ? skin.hlBg : skin.accent;
+          ctx.fill();
+          ctx.lineWidth = 6;
+          ctx.strokeStyle = skin.bg;
+          ctx.stroke();
+
+          const cx = lx + 44, cardW = W - cx - 175, cardH = 196;
+          const cy = ny - cardH / 2;
+          this.drawSoftShadowCard(
+            cx + (1 - p) * 40, cy, cardW, cardH, 20,
+            isLast ? skin.surface2 : skin.surface,
+            isLast ? skin.accent : skin.border,
+            isLast ? 3.5 : 2
+          );
+
+          this.rr(cx + 24 + (1 - p) * 40, cy + 22, 134, 36, 999);
+          ctx.fillStyle = isLast ? skin.hlBg : (skin.isLight ? 'rgba(37,99,235,0.10)' : 'rgba(255,255,255,0.08)');
+          ctx.fill();
+          ctx.font = `900 20px ${MONO_FONT}`;
+          ctx.fillStyle = isLast ? skin.hlText : skin.accent;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(st.time || `STEP ${i + 1}`, cx + 91 + (1 - p) * 40, cy + 40);
+
+          ctx.textAlign = 'left';
+          ctx.font = `900 36px ${CN_FONT}`;
+          ctx.fillStyle = skin.ink;
+          ctx.fillText(st.title || '', cx + 24 + (1 - p) * 40, cy + 102, cardW - 48);
+          ctx.font = `600 25px ${CN_FONT}`;
+          ctx.fillStyle = skin.muted;
+          ctx.fillText(st.desc || '', cx + 24 + (1 - p) * 40, cy + 150, cardW - 48);
+          ctx.restore();
+        });
+      }
+    }
+
+    // #20: 结尾资料领取 / 行动引导卡 (cta-outro)
+    drawCtaOutro(d, localT, W, H, skin, isP) {
+      const ctx = this.ctx;
+      this.drawGridBg(W, H, skin, localT);
+
+      const cardW = isP ? W - 120 : 1420;
+      const cardH = isP ? 1060 : 690;
+      const cx = (W - cardW) / 2;
+      const cy = (H - cardH) / 2 - (isP ? 48 : 24);
+      const enterP = easeOutExpo(localT / 0.45);
+
+      ctx.save();
+      ctx.globalAlpha = enterP;
+      this.drawSoftShadowCard(cx, cy, cardW, cardH, 28, skin.surface, skin.accent, 3);
+
+      // Top pill badge
+      const bw = 350, bh = 48;
+      this.rr((W - bw) / 2, cy + 46, bw, bh, 999);
+      ctx.fillStyle = skin.accent;
+      ctx.fill();
+      ctx.font = `900 24px ${CN_FONT}`;
+      ctx.fillStyle = skin.accentText;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(d.badge || '开源免费 · 直接抄作业', W / 2, cy + 70);
+
+      // Main title
+      ctx.font = `900 ${isP ? 52 : 62}px ${CN_FONT}`;
+      ctx.fillStyle = skin.ink;
+      ctx.fillText(d.title || '20 款动效组件库已全部整理好', W / 2, cy + (isP ? 175 : 162), cardW - 96);
+
+      // Keyword glowing callout bubble
+      const kwP = easeOutBack((localT - 0.35) / 0.42);
+      const pulse = 1 + 0.025 * Math.sin(localT * 6);
+      const kwY = cy + (isP ? 340 : 300);
+      ctx.save();
+      ctx.translate(W / 2, kwY);
+      ctx.scale((0.8 + 0.2 * kwP) * pulse, (0.8 + 0.2 * kwP) * pulse);
+      ctx.globalAlpha = clamp01((localT - 0.32) / 0.16);
+      const kwBoxW = isP ? cardW - 100 : 760, kwBoxH = isP ? 150 : 132;
+      this.rr(-kwBoxW / 2, -kwBoxH / 2, kwBoxW, kwBoxH, 22);
+      ctx.fillStyle = skin.hlBg;
+      ctx.fill();
+
+      ctx.font = `800 24px ${CN_FONT}`;
+      ctx.fillStyle = skin.hlText;
+      ctx.globalAlpha = 0.78;
+      ctx.fillText(d.keywordLabel || '评论区置顶 / 回复关键词', 0, -28);
+      ctx.globalAlpha = 1;
+      ctx.font = `900 ${isP ? 58 : 64}px ${CN_FONT}`;
+      ctx.fillText('「 ' + (d.keyword || '动效库') + ' 」', 0, 26);
+      ctx.restore();
+
+      // Perks checklist
+      const perks = (Array.isArray(d.perks) && d.perks.length) ? d.perks.slice(0, 3) : [
+        '20 款高密度可视化动效组件（16:9 / 9:16）',
+        '支持粘贴 scenes.json 批量连播与导出 WebM',
+        '内置抖音 / 小红书竖屏安全区防遮挡红线',
+      ];
+      const pY0 = cy + (isP ? 515 : 430);
+      const pGap = isP ? 96 : 62;
+      perks.forEach((pk, i) => {
+        const pp = easeOutExpo((localT - 0.65 - i * 0.2) / 0.35);
+        ctx.save();
+        ctx.globalAlpha = pp;
+        const px = cx + (isP ? 56 : 160);
+        const py = pY0 + i * pGap;
+        ctx.beginPath();
+        ctx.arc(px + 14, py, 14, 0, Math.PI * 2);
+        ctx.fillStyle = skin.pos;
+        ctx.fill();
+        ctx.font = `900 20px ${CN_FONT}`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.fillText('✓', px + 14, py + 1);
+        ctx.textAlign = 'left';
+        ctx.font = `700 ${isP ? 30 : 28}px ${CN_FONT}`;
+        ctx.fillStyle = skin.ink;
+        ctx.fillText(String(pk), px + 44, py + 1, cardW - (isP ? 140 : 340));
+        ctx.restore();
+      });
+
+      // Bottom GitHub repo bar
+      const repoP = easeOutExpo((localT - 1.15) / 0.35);
+      ctx.save();
+      ctx.globalAlpha = repoP;
+      const rw = cardW - (isP ? 96 : 240), rh = 56;
+      const ry = cy + cardH - (isP ? 96 : 78);
+      this.rr((W - rw) / 2, ry, rw, rh, 12);
+      ctx.fillStyle = skin.isLight ? '#EEF2F7' : 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.font = `800 ${isP ? 22 : 24}px ${MONO_FONT}`;
+      ctx.fillStyle = skin.muted;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('GitHub  ·  ' + (d.repoUrl || 'github.com/junzixie/agares-motion-skill'), W / 2, ry + rh / 2);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
     renderScene(item, localT, W, H, skin) {
       const ctx = this.ctx;
       const d = item.data;
@@ -1541,11 +2189,17 @@
         case 'ring-gauge': this.drawRingGauge(d, localT, W, H, skin, isP); break;
         case 'layer-stack': this.drawLayerStack(d, localT, W, H, skin, isP); break;
         case 'hud-callout': this.drawHudCallout(d, localT, W, H, skin, isP); break;
+        case 'evidence-highlight': this.drawEvidenceHighlight(d, localT, W, H, skin, isP); break;
+        case 'color-wipe': this.drawColorWipe(d, localT, W, H, skin, isP); break;
+        case 'quote-impact': this.drawQuoteImpact(d, localT, W, H, skin, isP); break;
+        case 'timeline-roadmap': this.drawTimelineRoadmap(d, localT, W, H, skin, isP); break;
+        case 'cta-outro': this.drawCtaOutro(d, localT, W, H, skin, isP); break;
         default: this.drawHeroWall(d, localT, W, H, skin, isP); break;
       }
 
       ctx.restore();
       this.drawSubtitle(d, localT, item.dur, W, H, isP);
+      this.drawSafeZoneOverlay(W, H, isP);
     }
 
     renderAt(tSec) {
@@ -1578,6 +2232,8 @@
         const chunks = [];
         rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
         rec.onstop = () => {
+          this._isExporting = false;
+          this.renderAt(this.curTime);
           const blob = new Blob(chunks, { type: mime });
           const safeName = (filenameBase || this.project.title || 'warm-orange-motion').replace(/[\\/:*?"<>|]/g, '_');
           const a = document.createElement('a');
@@ -1588,9 +2244,11 @@
           if (onStatus) onStatus(`导出完成：已保存 ${safeName}.webm`);
           resolve(blob);
         };
+        this._isExporting = true;
         this.curTime = 0;
         this.lastCueKey = '';
         this.playing = true;
+        this.renderAt(0);
         if (onStatus) onStatus(`正在录制导出（约 ${this.totalDuration.toFixed(1)} 秒，请勿切出页面）...`);
         rec.start();
         setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, Math.ceil(this.totalDuration * 1000) + 120);

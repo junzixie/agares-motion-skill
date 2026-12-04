@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "name": "Agares Skill 组件动效库",
-  "version": "2.0.0",
-  "description": "纯正高视觉密度动效组件库 Skill（9 款大片级动效组件，支持在线预览、改字换数、6 套皮肤、一键导出与 AI Agent 调用）",
+  "version": "2.1.0",
+  "description": "纯正高视觉密度动效组件库 Skill（20 款大片级动效组件，支持在线预览、改字换数、6 套皮肤、scenes.json 批量连播、竖屏安全区与 AI Agent 调用）",
   "skins": [
     { "id": "obsidian-dark", "name": "深色玻璃（暖橙）", "swatch": "#FF8A3D" },
     { "id": "apple-light", "name": "极简白", "swatch": "#2563EB" },
@@ -339,6 +339,117 @@
         "calloutText": "只需改这一行，全片皮肤自动同步",
         "subtitle": "手把手推镜聚焦核心行 改这一处就能换全片风格",
         "subtitleHighlight": "核心行"
+      }
+    },
+    {
+      "id": "16",
+      "type": "evidence-highlight",
+      "group": "实操与代码演示",
+      "title": "网页/公告证据荧光笔划重点 + 信源印章",
+      "desc": "模拟浏览器官方文档页，荧光笔逐行扫光划出核心句，AI 日报与实测举证必备",
+      "defaultSkin": "apple-light",
+      "heroFrame": 2.3,
+      "defaultData": {
+        "type": "evidence-highlight",
+        "duration": 4.2,
+        "source": "github.com/junzixie/agares-motion-skill",
+        "docTitle": "官方发布日志 · v2.1 核心更新说明",
+        "lines": [
+          "新增 5 款高频刚需动效组件（全库共 20 款）",
+          "支持一键粘贴 scenes.json 批量连播与整片导出",
+          "内置 9:16 竖屏安全区红线，避开抖音小红书遮挡"
+        ],
+        "highlightIndex": 1,
+        "stamp": "一手实测",
+        "subtitle": "引用官方原话配荧光笔划重点 观众一眼就信",
+        "subtitleHighlight": "荧光笔划重点"
+      }
+    },
+    {
+      "id": "17",
+      "type": "color-wipe",
+      "group": "章节落版与转场",
+      "title": "高饱和色卡斜扫转场 + 巨字重拍",
+      "desc": "0.8 秒高饱和色块斜向横扫切幕 + 弹性巨字砸屏，专治中段视觉疲劳",
+      "defaultSkin": "acid-kinetic",
+      "heroFrame": 1.4,
+      "defaultData": {
+        "type": "color-wipe",
+        "duration": 2.8,
+        "kicker": "NEXT · 核心转折",
+        "headline": "别再手搓动画了",
+        "sub": "高饱和色卡快切 · 瞬间把注意力拉回屏幕",
+        "tag": "0.8s 视觉重拍",
+        "subtitle": "每讲完十秒插一帧高饱和色卡 完播率立刻拉满",
+        "subtitleHighlight": "高饱和色卡"
+      }
+    },
+    {
+      "id": "18",
+      "type": "quote-impact",
+      "group": "对比与决策",
+      "title": "大字金句弹性暴击 + 关键词反白高亮",
+      "desc": "超大装饰引号背板 + 逐段弹性砸出观点 + 荧光色块反白重点词，输出核心暴论神器",
+      "defaultSkin": "warm-paper",
+      "heroFrame": 2.0,
+      "defaultData": {
+        "type": "quote-impact",
+        "duration": 3.8,
+        "eyebrow": "KEY INSIGHT · 核心观点",
+        "line1": "问题从来不在 AI 笨",
+        "line2": "而在你没给它一套",
+        "highlightWord": "锁死坐标的组件库",
+        "author": "— 10号暖橙极客 · 实测复盘",
+        "subtitle": "问题从来不在模型笨 而在没给它一套锁死坐标的组件库",
+        "subtitleHighlight": "锁死坐标"
+      }
+    },
+    {
+      "id": "19",
+      "type": "timeline-roadmap",
+      "group": "滚数与数据图表",
+      "title": "4 阶段时间轴 / 演进路线图",
+      "desc": "动态进度连线串联 4 个关键里程碑，横屏横向展开、竖屏纵向推进，终点高亮聚焦",
+      "defaultSkin": "tech-hud",
+      "heroFrame": 2.6,
+      "defaultData": {
+        "type": "timeline-roadmap",
+        "duration": 4.4,
+        "eyebrow": "ROADMAP · 演进路线",
+        "heading": "4 步跑通开源组件库涨粉闭环",
+        "steps": [
+          { "time": "DAY 1", "title": "15 款组件上线", "desc": "在线展厅零门槛破冰" },
+          { "time": "DAY 3", "title": "JSON 批量连播", "desc": "打通 AI 整片工作流" },
+          { "time": "DAY 7", "title": "扩充至 20 款", "desc": "补齐证据与金句镜头" },
+          { "time": "DAY 14", "title": "开源持续迭代", "desc": "Star 与铁粉滚雪球" }
+        ],
+        "subtitle": "按这四个阶段迭代 一套组件库能连更一个月",
+        "subtitleHighlight": "四个阶段"
+      }
+    },
+    {
+      "id": "20",
+      "type": "cta-outro",
+      "group": "章节落版与转场",
+      "title": "结尾资料领取 / 行动引导卡",
+      "desc": "发光关键词气泡 + 动态指示箭头 + 开源地址与资料清单，清爽收尾不硬广",
+      "defaultSkin": "obsidian-dark",
+      "heroFrame": 2.2,
+      "defaultData": {
+        "type": "cta-outro",
+        "duration": 3.8,
+        "badge": "开源免费 · 直接抄作业",
+        "title": "20 款动效组件库已全部整理好",
+        "keywordLabel": "评论区置顶 / 回复关键词",
+        "keyword": "动效库",
+        "repoUrl": "github.com/junzixie/agares-motion-skill",
+        "perks": [
+          "20 款高密度可视化动效组件（16:9 / 9:16）",
+          "支持粘贴 scenes.json 批量连播与导出 WebM",
+          "内置抖音 / 小红书竖屏安全区防遮挡红线"
+        ],
+        "subtitle": "在线地址和离线包都整理好了 评论区直接自取",
+        "subtitleHighlight": "直接自取"
       }
     }
   ]

@@ -1,4 +1,4 @@
-/* Warm Orange Motion Skill — Studio Interactive Controller (Pure 9-Component Motion Library) */
+/* Warm Orange Motion Skill — Studio Interactive Controller (20-Component Motion Library) */
 (function (global) {
   'use strict';
 
@@ -6,11 +6,12 @@
 
   let catalog = null;
   let engine = null;
-  let mode = 'single'; // 'single' | 'reel'
+  let mode = 'single'; // 'single' | 'reel' | 'imported'
   let activeCompId = '01';
   let activeAspect = '16:9';
   let activeSkin = 'obsidian-dark';
   let compState = {};
+  let importedProject = null;
 
   const $ = (id) => document.getElementById(id);
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -31,8 +32,17 @@
   }
 
   function buildCurrentProject() {
+    if (mode === 'imported' && importedProject && Array.isArray(importedProject.scenes) && importedProject.scenes.length) {
+      return {
+        title: importedProject.title || 'agares_imported_scenes',
+        aspectRatio: activeAspect,
+        skin: activeSkin,
+        fps: 30,
+        scenes: clone(importedProject.scenes),
+      };
+    }
     if (mode === 'reel') {
-      const reelIds = ['01', '02', '05', '06', '08'];
+      const reelIds = ['01', '16', '17', '18', '20'];
       return {
         title: 'Agares Skill 组件动效库_5幕整片样例',
         aspectRatio: activeAspect,
@@ -64,9 +74,15 @@
   }
 
   function updateHeader() {
+    if (mode === 'imported' && importedProject) {
+      const n = (importedProject.scenes || []).length;
+      $('stageEyebrow').textContent = `已导入 scenes.json（共 ${n} 幕连播）`;
+      $('stageTitle').textContent = importedProject.title || `自定义 ${n} 幕整片项目`;
+      return;
+    }
     if (mode === 'reel') {
       $('stageEyebrow').textContent = '整片多幕连播模式（5 幕串联）';
-      $('stageTitle').textContent = '#01 卡片墙 → #02 章节 → #05 成本 → #06 对决 → #08 红章验收';
+      $('stageTitle').textContent = '#01 卡片墙 → #16 证据划重点 → #17 色卡转场 → #18 金句暴击 → #20 结尾引导';
       return;
     }
     const comp = getComp(activeCompId);
@@ -76,7 +92,7 @@
 
   function updateModeButtons() {
     $('modeSingleBtn').classList.toggle('active', mode === 'single');
-    $('modeReelBtn').classList.toggle('active', mode === 'reel');
+    $('modeReelBtn').classList.toggle('active', mode === 'reel' || mode === 'imported');
   }
 
   function renderCompList() {
@@ -181,10 +197,26 @@
   function renderInspectorForm() {
     const box = $('dynamicForm');
     box.innerHTML = '';
+    if (mode === 'imported' && importedProject) {
+      const note = document.createElement('div');
+      note.className = 'list-row';
+      note.innerHTML = `<div style="font-weight:700;color:#f4f6fa">已导入 scenes.json（共 ${(importedProject.scenes || []).length} 幕）</div><div style="color:#8b95a7;line-height:1.5">可切换上方画幅与皮肤，直接点下方导出整片 WebM，或再次点击「导入 scenes.json」替换。</div>`;
+      box.appendChild(note);
+      const list = document.createElement('div');
+      list.className = 'imported-list';
+      (importedProject.scenes || []).forEach((sc, idx) => {
+        const row = document.createElement('div');
+        row.className = 'imported-pill';
+        row.innerHTML = `<span>#${String(idx + 1).padStart(2, '0')} · ${sc.type || 'unknown'}</span><span>${Number(sc.duration || 4).toFixed(1)}s</span>`;
+        list.appendChild(row);
+      });
+      box.appendChild(list);
+      return;
+    }
     if (mode === 'reel') {
       const note = document.createElement('div');
       note.className = 'list-row';
-      note.innerHTML = '<div style="font-weight:700;color:#f4f6fa">整片连播模式</div><div style="color:#8b95a7;line-height:1.5">串联 #01、#02、#05、#06、#08 五个动效组件。切回「单组件编辑」修改任意文案后，这里会自动同步。</div>';
+      note.innerHTML = '<div style="font-weight:700;color:#f4f6fa">整片连播模式</div><div style="color:#8b95a7;line-height:1.5">串联 #01、#16、#17、#18、#20 五个动效组件。切回「单组件编辑」修改任意文案后，这里会自动同步。</div>';
       box.appendChild(note);
       return;
     }
@@ -343,6 +375,52 @@
       box.appendChild(makeField('模拟窗口标题', bindText(d, 'fileName')));
       box.appendChild(makeField('HUD 顶部角标', bindText(d, 'hudTag')));
       box.appendChild(makeField('HUD 悬浮标注文案', bindText(d, 'calloutText')));
+    } else if (d.type === 'evidence-highlight') {
+      box.appendChild(makeField('来源网址 / 文档出处', bindText(d, 'source')));
+      box.appendChild(makeField('页面 / 公告主标题', bindText(d, 'docTitle')));
+      box.appendChild(makeField('证据要点（每行 1 条，最多 4 条）', bindLinesArray(d, 'lines', 4)));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('荧光笔高亮行（0 起）', bindNumber(d, 'highlightIndex', 0, 3, 1)));
+      r1.appendChild(makeField('右下角核验印章', bindText(d, 'stamp')));
+      box.appendChild(r1);
+    } else if (d.type === 'color-wipe') {
+      box.appendChild(makeField('顶部短标（Kicker）', bindText(d, 'kicker')));
+      box.appendChild(makeField('巨字核心标题', bindText(d, 'headline')));
+      box.appendChild(makeField('副标题说明', bindText(d, 'sub')));
+      box.appendChild(makeField('底部节奏微标', bindText(d, 'tag')));
+    } else if (d.type === 'quote-impact') {
+      box.appendChild(makeField('顶部标签', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('金句第一行', bindText(d, 'line1')));
+      box.appendChild(makeField('金句第二行', bindText(d, 'line2')));
+      box.appendChild(makeField('荧光反白核心词', bindText(d, 'highlightWord')));
+      box.appendChild(makeField('底部署名 / 出处', bindText(d, 'author')));
+    } else if (d.type === 'timeline-roadmap') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('路线图总标题', bindText(d, 'heading')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.steps || []).forEach((st, idx) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const r1 = document.createElement('div'); r1.className = 'list-row-inline';
+        const tmIn = document.createElement('input'); tmIn.type = 'text'; tmIn.style.width = '92px'; tmIn.value = st.time || ''; tmIn.placeholder = `阶段 ${idx + 1}`;
+        tmIn.oninput = () => { st.time = tmIn.value; syncEngine(false); };
+        const tIn = document.createElement('input'); tIn.type = 'text'; tIn.value = st.title || ''; tIn.placeholder = '里程碑标题';
+        tIn.oninput = () => { st.title = tIn.value; syncEngine(false); };
+        r1.appendChild(tmIn); r1.appendChild(tIn);
+        const dIn = document.createElement('input'); dIn.type = 'text'; dIn.value = st.desc || ''; dIn.placeholder = '一句话说明';
+        dIn.oninput = () => { st.desc = dIn.value; syncEngine(false); };
+        card.appendChild(r1); card.appendChild(dIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('4 个演进节点', editor));
+    } else if (d.type === 'cta-outro') {
+      box.appendChild(makeField('顶部胶囊标', bindText(d, 'badge')));
+      box.appendChild(makeField('收尾主标题', bindText(d, 'title')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('引导提示词', bindText(d, 'keywordLabel')));
+      r1.appendChild(makeField('评论区关键词', bindText(d, 'keyword')));
+      box.appendChild(r1);
+      box.appendChild(makeField('资料亮点清单（最多 3 条）', bindLinesArray(d, 'perks', 3)));
+      box.appendChild(makeField('底部开源/获取地址', bindText(d, 'repoUrl')));
     }
 
     box.appendChild(makeField('底部短字幕（去标点，空格断句）', bindText(d, 'subtitle')));
@@ -409,7 +487,85 @@
     $('playBtn').onclick = () => { engine.playing = !engine.playing; $('playBtn').textContent = engine.playing ? '⏸ 暂停' : '▶ 播放'; };
     $('replayBtn').onclick = () => { engine.curTime = 0; engine.lastCueKey = ''; engine.playing = true; $('playBtn').textContent = '⏸ 暂停'; };
     $('sfxBtn').onclick = () => { engine.sfxEnabled = !engine.sfxEnabled; $('sfxBtn').textContent = engine.sfxEnabled ? '🔊 音效：开' : '🔇 音效：关'; };
+    const safeZoneBtn = $('safeZoneBtn');
+    if (safeZoneBtn) {
+      safeZoneBtn.onclick = () => {
+        const next = !engine.showSafeZone;
+        engine.setSafeZone(next);
+        safeZoneBtn.textContent = next ? '📐 安全区：开' : '📐 安全区：关';
+        safeZoneBtn.classList.toggle('is-on', next);
+        setStatus(next ? '已开启安全区红线参考（导出视频和 PNG 时自动隐藏）' : '已关闭安全区红线参考');
+      };
+    }
     $('scrubber').oninput = (e) => { engine.playing = false; $('playBtn').textContent = '▶ 播放'; engine.curTime = (Number(e.target.value) / 1000) * engine.totalDuration; };
+
+    function importScenesJson(raw) {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      let proj = null;
+      if (Array.isArray(parsed)) {
+        proj = { title: `自定义_${parsed.length}幕连播`, aspectRatio: activeAspect, skin: activeSkin, scenes: parsed };
+      } else if (parsed && Array.isArray(parsed.scenes)) {
+        proj = parsed;
+      } else {
+        throw new Error('JSON 必须包含 scenes 数组（或本身就是场景数组）');
+      }
+      if (!proj.scenes.length) throw new Error('scenes 数组不能为空');
+      if (proj.aspectRatio === '9:16' || proj.aspectRatio === '16:9') {
+        activeAspect = proj.aspectRatio;
+        $('arSelect').value = activeAspect;
+      }
+      if (proj.skin && catalog.skins.some((s) => s.id === proj.skin)) {
+        activeSkin = proj.skin;
+        renderSkinPicker();
+      }
+      importedProject = clone(proj);
+      mode = 'imported';
+      updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
+      setStatus(`已成功导入 ${proj.scenes.length} 幕 scenes.json，可实时连播并导出整片 WebM`);
+      return proj;
+    }
+
+    const modal = $('jsonModal');
+    const openModal = () => {
+      if (!modal) return;
+      $('jsonModalErr').textContent = '';
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      $('jsonModalInput').focus();
+    };
+    const closeModal = () => {
+      if (!modal) return;
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+    };
+    if ($('importJsonBtn')) $('importJsonBtn').onclick = openModal;
+    if ($('closeModalBtn')) $('closeModalBtn').onclick = closeModal;
+    if ($('cancelModalBtn')) $('cancelModalBtn').onclick = closeModal;
+    if (modal) modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+    if ($('fillDemoJsonBtn')) {
+      $('fillDemoJsonBtn').onclick = () => {
+        const sampleIds = ['01', '16', '17', '18', '20'];
+        const sample = {
+          title: 'Agares_5幕导入示例',
+          aspectRatio: activeAspect,
+          skin: activeSkin,
+          fps: 30,
+          scenes: sampleIds.map((id) => clone(compState[id])),
+        };
+        $('jsonModalInput').value = JSON.stringify(sample, null, 2);
+        $('jsonModalErr').textContent = '';
+      };
+    }
+    if ($('applyJsonBtn')) {
+      $('applyJsonBtn').onclick = () => {
+        try {
+          importScenesJson($('jsonModalInput').value.trim());
+          closeModal();
+        } catch (err) {
+          $('jsonModalErr').textContent = `解析失败：${err.message}`;
+        }
+      };
+    }
 
     $('resetBtn').onclick = () => {
       const comp = getComp(activeCompId);
@@ -419,7 +575,9 @@
 
     $('exportBtn').onclick = async () => {
       try {
-        const name = mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`;
+        const name = mode === 'imported'
+          ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
+          : (mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`);
         await engine.exportWebM(name, setStatus);
       } catch (err) { setStatus(err.message); }
     };
@@ -427,12 +585,18 @@
     const exportPngBtn = $('exportPngBtn');
     if (exportPngBtn) {
       exportPngBtn.onclick = () => {
-        const name = mode === 'reel' ? 'agares_frame' : `agares_${activeCompId}_${getComp(activeCompId).type}`;
+        const name = mode === 'single' ? `agares_${activeCompId}_${getComp(activeCompId).type}` : 'agares_frame';
+        const prevExp = engine._isExporting;
+        engine._isExporting = true;
+        engine.renderAt(engine.curTime);
+        const dataUrl = $('stage').toDataURL('image/png');
+        engine._isExporting = prevExp;
+        engine.renderAt(engine.curTime);
         const a = document.createElement('a');
-        a.href = $('stage').toDataURL('image/png');
+        a.href = dataUrl;
         a.download = `${name}.png`;
         a.click();
-        setStatus(`已保存当前帧高清 PNG：${name}.png（可直接做封面或图文卡）`);
+        setStatus(`已保存当前帧高清 PNG：${name}.png（可直接做封面或图文卡，已自动隐藏红线）`);
       };
     }
 
@@ -440,7 +604,7 @@
     $('copyAiBtn').onclick = () => {
       const comp = getComp(activeCompId);
       copyText(
-        `请使用Agares Skill 组件动效库 的 #${comp.id}（${comp.title}，type="${comp.type}"），画幅 ${activeAspect}，皮肤 ${activeSkin}，把文案改成我的主题并输出标准 scenes.json。`,
+        `请使用 Agares Skill 组件动效库的 #${comp.id}（${comp.title}，type="${comp.type}"），画幅 ${activeAspect}，皮肤 ${activeSkin}，把文案改成我的主题并输出标准 scenes.json。`,
         '已复制给豆包 / WorkBuddy / Codex 的调用指令'
       );
     };
@@ -454,6 +618,14 @@
         return true;
       },
       updateInputs: (patch) => { Object.assign(compState[activeCompId], patch || {}); renderInspectorForm(); syncEngine(true); },
+      importScenesJson,
+      setSafeZone: (on) => {
+        engine.setSafeZone(!!on);
+        if (safeZoneBtn) {
+          safeZoneBtn.textContent = engine.showSafeZone ? '📐 安全区：开' : '📐 安全区：关';
+          safeZoneBtn.classList.toggle('is-on', engine.showSafeZone);
+        }
+      },
       getProjectJson: () => buildCurrentProject(),
       exportWebM: (name) => engine.exportWebM(name, setStatus),
     };

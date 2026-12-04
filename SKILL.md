@@ -1,14 +1,15 @@
 ---
 name: agares-motion-skill
 description: >-
-  Pure high-density motion-graphics component library Skill (9 cinematic
+  Pure high-density motion-graphics component library Skill (20 cinematic
   OrenCut-level Canvas components across 6 skins, live browser preview,
-  form-based text/number editing, WebM export, and machine-readable catalog.json).
+  form-based text/number editing, scenes.json batch import, 9:16 safe-zone guide,
+  WebM/PNG export, and machine-readable catalog.json).
 ---
 
 # Agares Skill 组件动效库（`agares-motion-skill`）
 
-纯粹的高视觉密度动效组件库 Skill，包含 15 款大片级动效组件（`#01`～`#15`）：
+纯粹的高视觉密度动效组件库 Skill，包含 20 款大片级动效组件（`#01`～`#20`）：
 - `#01` 斜向缩略图墙 + 巨字爆发 + 悬浮增长曲线（`hero-wall`）
 - `#02` 黑栏推进 + 巨型章节号落下 + 白页标题揭示（`chapter-slam`）
 - `#03` 3×3 工具矩阵卡片墙 + 焦点放大高亮（`grid-matrix`）
@@ -24,11 +25,17 @@ description: >-
 - `#13` 环形仪表盘评分爆表 + 三维进度条体检（`ring-gauge`）
 - `#14` 3D 等轴测四层结构堆叠 + L3 金签聚焦（`layer-stack`）
 - `#15` 全屏界面推镜 + 青色 HUD 指示线标注（`hud-callout`）
+- `#16` 网页/公告证据荧光笔划重点 + 信源印章（`evidence-highlight`）
+- `#17` 高饱和色卡斜扫转场 + 巨字重拍（`color-wipe`）
+- `#18` 大字金句弹性暴击 + 关键词反白高亮（`quote-impact`）
+- `#19` 4 阶段时间轴 / 演进路线图（`timeline-roadmap`）
+- `#20` 结尾资料领取 / 行动引导卡（`cta-outro`）
 
 ## 页面结构
 - `index.html`：三列可视化缩略图展厅（点击画面直接播放 60fps 动效，点右下角跳 Studio）
-- `studio.html`：三栏在线编辑器（`?id=01&ar=16:9&skin=obsidian-dark`，表单实时改字改数 + 导出 WebM / 复制 `scenes.json`）
+- `studio.html`：三栏在线编辑器（`?id=01&ar=16:9&skin=obsidian-dark`，表单实时改字改数 + 粘贴 `scenes.json` 批量连播 + `9:16` 安全区红线开关 + 导出 WebM / PNG）
 - `catalog.json`：机器可读组件清单
+- `QUICK_PROMPTS.md`：给零代码新手直接复制到豆包 / DeepSeek / Claude 的提示词模板
 
 ## AI 自动挑组件选镜规则（让 AI 自动配整条视频）
 
@@ -45,17 +52,22 @@ description: >-
 | 演示命令运行/脚本实跑/全绿验收 | `#07`（`terminal-hud`） |
 | 拆解工作流步骤 / 系统分层原理 | `#11`（`node-flow`）或 `#14`（`layer-stack`） |
 | 聚焦某一行关键配置/实操标注 | `#15`（`hud-callout`） |
+| 引用官网公告/原文举证划重点 | `#16`（`evidence-highlight`） |
+| 打破视觉疲劳的 1~2 秒高饱和快切转场 | `#17`（`color-wipe`） |
+| 抛出核心暴论 / 高亮金句观点 | `#18`（`quote-impact`） |
+| 展示时间演进 / 版本迭代 / 阶段路线图 | `#19`（`timeline-roadmap`） |
 | 多维度打分 / 方案横向实测排名 | `#09`（`bar-race`）或 `#13`（`ring-gauge`） |
-| 结尾清单汇总 / 验收盖章收口 | `#08`（`stamp-checklist`） |
+| 结尾清单汇总 / 资料领取引导收口 | `#08`（`stamp-checklist`）或 `#20`（`cta-outro`） |
 
 **硬性约束**：相邻两幕禁止使用同一组件类型；每幕口播控制在 20～45 字自然口语，严禁“大家好 / 赋能 / 综上所述”等 AI 味套话；未提供真实数据时须注明示意。
 
 ## 给 AI Agent 的调用方式
-1. 读取根目录 `catalog.json` 获取 `components`（`id`: `"01"`～`"09"`）与对应 `defaultData` 字段结构；
-2. 输出匹配该组件 `type` 的 `scenes.json`，或在浏览器中通过 `window.warmOrangeStudio` 接口直接改字并导出：
+1. 读取根目录 `catalog.json` 获取 `components`（`id`: `"01"`～`"20"`）与对应 `defaultData` 字段结构；
+2. 输出匹配该组件 `type` 的标准 `scenes.json`（用户可在 `studio.html` 点「导入 scenes.json」直接连播并导出整片），或在浏览器中通过 `window.warmOrangeStudio` 接口操作：
 
 ```js
-window.warmOrangeStudio.selectComponent('01');
-window.warmOrangeStudio.updateInputs({ bigNumber: 128, metricLine: '涨粉 +86,400' });
-await window.warmOrangeStudio.exportWebM('hero_wall');
+window.warmOrangeStudio.selectComponent('16');
+window.warmOrangeStudio.setSafeZone(true);
+window.warmOrangeStudio.importScenesJson(scenesJsonObj);
+await window.warmOrangeStudio.exportWebM('agares_reel');
 ```

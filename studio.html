@@ -27,7 +27,7 @@
       <div class="lib-head">
         <div class="lib-title-row">
           <h1>动效组件</h1>
-          <span id="compCount" class="lib-count">9 / 9</span>
+          <span id="compCount" class="lib-count">20 / 20</span>
         </div>
         <div class="mode-switch">
           <button type="button" id="modeSingleBtn" class="mode-btn active">单组件编辑</button>
@@ -57,6 +57,7 @@
         <button type="button" id="replayBtn">↺ 重播</button>
         <input id="scrubber" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
         <span id="clockTxt" class="clock">0.00s / 4.20s</span>
+        <button type="button" id="safeZoneBtn" title="预览 9:16 抖音/小红书安全区（导出时自动隐藏）">📐 安全区：关</button>
         <button type="button" id="sfxBtn">🔇 音效：关</button>
       </div>
     </section>
@@ -89,12 +90,34 @@
         </div>
         <div class="btn-row">
           <button type="button" id="copyJsonBtn" class="btn-secondary">复制 scenes.json</button>
-          <button type="button" id="copyAiBtn" class="btn-secondary">复制给 AI 的用法</button>
+          <button type="button" id="importJsonBtn" class="btn-secondary">导入 scenes.json</button>
         </div>
+        <button type="button" id="copyAiBtn" class="btn-secondary" style="width:100%">复制给 AI 的调用指令</button>
         <div id="statusMsg" class="status-msg" role="status" aria-live="polite">就绪 · 改字即实时预览</div>
       </div>
     </aside>
   </main>
+
+  <div id="jsonModal" class="modal-backdrop" hidden aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="jsonModalTitle">
+      <div class="modal-head">
+        <div>
+          <h3 id="jsonModalTitle">导入 scenes.json（多幕批量连播 & 整片导出）</h3>
+          <p class="modal-sub">把 AI 按 SKILL.md 生成的完整 JSON（或 scenes 数组）粘贴进来，立即串联预览并导出整片 WebM。</p>
+        </div>
+        <button type="button" id="closeModalBtn" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+      <textarea id="jsonModalInput" class="modal-textarea" rows="12" spellcheck="false" placeholder='{"aspectRatio":"9:16","skin":"obsidian-dark","scenes":[{"type":"hero-wall",...}]}'></textarea>
+      <div id="jsonModalErr" class="modal-err"></div>
+      <div class="modal-foot">
+        <button type="button" id="fillDemoJsonBtn" class="btn-secondary">填入 5 幕示例 JSON</button>
+        <div class="modal-actions">
+          <button type="button" id="cancelModalBtn" class="btn-secondary">取消</button>
+          <button type="button" id="applyJsonBtn" class="btn-primary">导入并连播预览</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="assets/catalog-data.js"></script>
   <script src="assets/engine.js"></script>

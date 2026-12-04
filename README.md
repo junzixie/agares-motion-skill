@@ -1,13 +1,14 @@
 # Agares Skill 组件动效库（`agares-motion-skill`）
 
-**15 款高视觉密度在线可视化动效组件 + AI Agent Skill** —— 纯静态、零服务器成本，打开网页即可预览、改字换数、一键导出无水印视频，也可直接装进 Codex / WorkBuddy / Claude Code 让 AI 自动挑组件拼片。
+**20 款高视觉密度在线可视化动效组件 + AI Agent Skill** —— 纯静态、零服务器成本，打开网页即可预览、改字换数、粘贴 `scenes.json` 批量连播、开启 `9:16` 竖屏防遮挡红线并一键导出无水印视频，也可直接装进 Codex / WorkBuddy / Claude Code 让 AI 自动挑组件拼片。
 
 - **在线组件展厅**：https://junzixie.github.io/agares-motion-skill/
 - **在线 Studio 编辑器**：https://junzixie.github.io/agares-motion-skill/studio.html
 - **机器可读组件目录**：https://junzixie.github.io/agares-motion-skill/catalog.json
 - **Skill 入口文档**：[SKILL.md](SKILL.md)
+- **零门槛提示词模板**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
 
-## 包含 15 款大片级动效组件（`#01`～`#15`）
+## 包含 20 款大片级动效组件（`#01`～`#20`）
 
 | 编号 | 分类 | 组件名称 |
 |---|---|---|
@@ -26,13 +27,18 @@
 | `#13` | 滚数与数据图表 | 环形仪表盘评分爆表 + 三维进度条体检 |
 | `#14` | 章节落版与转场 | 3D 等轴测四层结构堆叠 + L3 金签聚焦 |
 | `#15` | 实操与代码演示 | 全屏界面推镜 + 青色 HUD 指示线标注 |
+| `#16` | 实操与代码演示 | 网页/公告证据荧光笔划重点 + 信源印章 |
+| `#17` | 章节落版与转场 | 高饱和色卡斜扫转场 + 巨字重拍 |
+| `#18` | 对比与决策 | 大字金句弹性暴击 + 关键词反白高亮 |
+| `#19` | 滚数与数据图表 | 4 阶段时间轴 / 演进路线图 |
+| `#20` | 章节落版与转场 | 结尾资料领取 / 行动引导卡 |
 
 ## 两种使用方式
 
-1. **零代码网页用法（普通人直接用）**：打开在线展厅 → 点击任意卡片播放预览 → 点「去 Studio 编辑」修改文案/数字/皮肤与 `16:9` / `9:16` 画幅 → 一键导出无水印视频。
-2. **AI Agent Skill 用法（Codex / WorkBuddy / Claude Code）**：
-   - 直接对 AI 发送：`请在 GitHub 搜索并安装这个 Skill：junzixie/agares-motion-skill`
-   - 装好后直接发选题或口播稿，让 AI 自动读取 `catalog.json` 挑选组件并生成 `scenes.json`。
+1. **零代码网页用法（普通人直接用）**：打开在线展厅 → 点击任意卡片播放预览 → 点「去 Studio 编辑」修改文案/数字/皮肤与 `16:9` / `9:16` 画幅（可开「安全区红线」避开抖音/小红书遮挡） → 一键导出无水印 WebM 视频或高清 PNG 静帧。
+2. **AI 自动配片 + 批量导入用法（Codex / Claude Code / 豆包 / DeepSeek）**：
+   - Agent 用户直接发：`请在 GitHub 搜索并安装这个 Skill：junzixie/agares-motion-skill`
+   - 普通用户可直接复制 [QUICK_PROMPTS.md](QUICK_PROMPTS.md) 里的提示词，把口播稿丢给 AI 生成 `scenes.json`，再在 `studio.html` 点 **「导入 scenes.json」** 粘贴即可多幕连播并一键导出整片。
 
 ## 离线本地打开
 
