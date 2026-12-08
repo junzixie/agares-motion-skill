@@ -1,8 +1,16 @@
-Agares Motion Skill (agares-motion-skill)
+Agares Motion Skill / Studio (agares-motion-skill v4.0)
 MIT License — Copyright (c) 2026 junzixie
 
-Third-Party & Inspiration Attribution:
-Selected scene composition layouts (including split verdict strike-through, thermal receipt verdict, rank race bars, kinetic numeric reels, audit stamp cards, breaking news ticker, tag cloud question, and skill pipeline badge concepts) were inspired by OrenCut Studio and its MIT-licensed scene code notice:
+Third-Party & Open-Source Attributions:
+
+1. Browser MP4 Encoding Library (MPL-2.0):
+   assets/mediabunny.js is the unmodified browser bundle from Mediabunny 1.66.4,
+   distributed under the Mozilla Public License Version 2.0 (MPL-2.0).
+   - Source: https://github.com/Vanilagy/mediabunny/tree/2953e86300eb0b086a7e7e4aeaa0d9afd345339e
+   - License text: assets/MEDIABUNNY-LICENSE.txt
+
+2. Scene Composition Inspiration (MIT):
+   Selected scene composition layouts (including split verdict strike-through, thermal receipt verdict, rank race bars, kinetic numeric reels, audit stamp cards, breaking news ticker, tag cloud question, and skill pipeline badge concepts) were inspired by OrenCut Studio and its MIT-licensed scene code notice:
 
 MIT License
 

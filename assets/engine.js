@@ -3739,6 +3739,140 @@
         setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, Math.ceil(this.totalDuration * 1000) + 120);
       });
     }
+
+    async exportMP4(filenameBase, onStatus, options = {}) {
+      const media = global.Mediabunny;
+      if (!media || typeof global.VideoEncoder === 'undefined') {
+        const msg = '当前浏览器不支持 WebCodecs H.264 编码，请使用新版桌面 Chrome / Edge 导出 MP4（或改用 WebM）';
+        if (onStatus) onStatus(msg);
+        throw new Error(msg);
+      }
+
+      const fps = Number(options.fps) || 30;
+      const W = this.canvas.width;
+      const H = this.canvas.height;
+      const bitrate = H > W ? 5_200_000 : 6_800_000;
+      const canAvc = await media.canEncodeVideo('avc', { width: W, height: H, bitrate });
+      if (!canAvc) {
+        const msg = '当前浏览器无法硬件/软件编码 H.264 MP4，请改用 Chrome / Edge 或导出 WebM';
+        if (onStatus) onStatus(msg);
+        throw new Error(msg);
+      }
+
+      const prevPlaying = this.playing;
+      const prevTime = this.curTime;
+      const prevTransparent = this.transparentBg;
+      const prevExporting = this._isExporting;
+      const prevSfx = this.sfxEnabled;
+
+      this.playing = false;
+      this.sfxEnabled = false;
+      this._isExporting = true;
+      if (prevTransparent) {
+        this.transparentBg = false;
+      }
+
+      const off = document.createElement('canvas');
+      off.width = W;
+      off.height = H;
+      const offCtx = off.getContext('2d', { alpha: false });
+
+      const videoSource = new media.CanvasSource(off, { codec: 'avc', bitrate });
+      const target = new media.BufferTarget();
+      const output = new media.Output({
+        format: new media.Mp4OutputFormat({ fastStart: 'in-memory' }),
+        target,
+      });
+      output.addVideoTrack(videoSource, { frameRate: fps });
+
+      let audioSource = null;
+      let hasAudio = false;
+      let audioNote = '';
+      const audioBuf = options.audioBuffer || null;
+      if (audioBuf && typeof global.AudioEncoder !== 'undefined' && media.AudioBufferSource) {
+        try {
+          const codec = media.getFirstEncodableAudioCodec
+            ? await media.getFirstEncodableAudioCodec(['aac', 'opus'], {
+                numberOfChannels: audioBuf.numberOfChannels,
+                sampleRate: audioBuf.sampleRate,
+                bitrate: 128_000,
+              })
+            : ((await media.canEncodeAudio('aac', { numberOfChannels: audioBuf.numberOfChannels, sampleRate: audioBuf.sampleRate, bitrate: 128_000 })) ? 'aac' : null);
+          if (codec) {
+            audioSource = new media.AudioBufferSource({ codec, bitrate: 128_000 });
+            output.addAudioTrack(audioSource);
+            hasAudio = true;
+          } else {
+            audioNote = '（当前浏览器不支持 AAC/Opus 音频编码，已导出无声 MP4）';
+          }
+        } catch {
+          audioNote = '（音频编码初始化失败，已自动降级导出无声 MP4）';
+        }
+      } else if (audioBuf) {
+        audioNote = '（当前浏览器不支持 WebCodecs AudioEncoder，已导出无声 MP4）';
+      }
+
+      const totalFrames = Math.max(1, Math.round(this.totalDuration * fps));
+      try {
+        if (onStatus) {
+          const alphaTip = prevTransparent ? '（MP4 自动铺回世界观底色；需透明请用 WebM）' : '';
+          onStatus(`正在离线编码 H.264 MP4（0% · 共 ${totalFrames} 帧）${alphaTip}...`);
+        }
+        await output.start();
+
+        if (audioSource && audioBuf) {
+          const maxSamples = Math.min(audioBuf.length, Math.ceil(this.totalDuration * audioBuf.sampleRate));
+          const trimCtx = new OfflineAudioContext(audioBuf.numberOfChannels, Math.max(1, maxSamples), audioBuf.sampleRate);
+          const trimmed = trimCtx.createBuffer(audioBuf.numberOfChannels, Math.max(1, maxSamples), audioBuf.sampleRate);
+          for (let ch = 0; ch < audioBuf.numberOfChannels; ch++) {
+            trimmed.copyToChannel(audioBuf.getChannelData(ch).subarray(0, maxSamples), ch);
+          }
+          await audioSource.add(trimmed);
+          audioSource.close();
+        }
+
+        for (let frame = 0; frame < totalFrames; frame++) {
+          const tSec = frame / fps;
+          this.renderAt(tSec);
+          offCtx.drawImage(this.canvas, 0, 0, W, H);
+          await videoSource.add(tSec, 1 / fps);
+          if ((frame + 1) % 6 === 0 || frame + 1 === totalFrames) {
+            const pct = Math.round(((frame + 1) / totalFrames) * 100);
+            if (onStatus) onStatus(`正在离线编码 H.264 MP4（${pct}% · ${frame + 1}/${totalFrames} 帧）...`);
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+        videoSource.close();
+        await output.finalize();
+
+        const blob = new Blob([target.buffer], { type: 'video/mp4' });
+        const safeName = (filenameBase || this.project.title || 'agares-motion').replace(/[\\/:*?"<>|]/g, '_');
+        const filename = `${safeName}.mp4`;
+        if (options.download !== false) {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = filename;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        if (onStatus) {
+          onStatus(`导出完成：${filename}（${sizeMB} MB · ${hasAudio ? '含配音音轨' : '静音画面'}）${audioNote}`);
+        }
+        return { blob, filename, hasAudio, frames: totalFrames, sizeBytes: blob.size };
+      } catch (err) {
+        await output.cancel().catch(() => {});
+        if (onStatus) onStatus(`MP4 导出失败：${err.message}`);
+        throw err;
+      } finally {
+        this._isExporting = prevExporting;
+        this.transparentBg = prevTransparent;
+        this.sfxEnabled = prevSfx;
+        this.curTime = prevTime;
+        this.playing = prevPlaying;
+        this.renderAt(prevTime);
+      }
+    }
   }
 
   global.WarmOrangeEngine = { SKINS, MotionStageEngine };

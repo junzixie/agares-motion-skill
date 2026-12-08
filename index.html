@@ -50,6 +50,7 @@
     .head-sub {
       margin: 0;
       font-size: 14px;
+      line-height: 1.5;
       color: var(--muted);
       display: flex;
       align-items: center;
@@ -311,18 +312,34 @@
       font-size: 14px;
     }
 
+    .compare-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .compare-side strong { display: block; margin-bottom: 4px; font-size: 13.5px; }
+    .compare-side span { color: var(--muted); }
+    .compare-side.is-good strong { color: var(--accent-text); }
     @media (max-width: 980px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .head h1 { font-size: 26px; } }
+    @media (max-width: 640px) { .grid, .compare-strip { grid-template-columns: 1fr; } .head h1 { font-size: 26px; } }
   </style>
 </head>
 <body>
   <div class="page">
     <header class="head">
       <div>
-        <h1>Agares Skill 组件动效库</h1>
+        <h1>Agares Motion Studio（36 款动效库）</h1>
         <p class="head-sub">
-          <span>36 款大片级 Canvas2D 动效组件 · 4 套视觉世界观一键切换 · A/B/C/D 四机位选镜 · 支持 Alpha 透明通道叠加剪映。</span>
-          <a href="studio.html">打开 Studio</a>
+          <span>口播去 AI 味体检 → 36 款 Canvas2D 动效与 4 套世界观 → 离线直出 H.264 MP4（含配音混音）与 Alpha 透明 WebM。</span>
+          <a href="checker.html">口播去 AI 味体检</a>
+          <a href="studio.html">打开 Studio 导出 MP4</a>
           <button type="button" id="copyInstallBtn" class="pill" style="padding:3px 10px;font-size:12px;border-color:#b84209;color:#b84209">📋 复制 AI 安装指令</button>
           <a href="SKILL.md" target="_blank">SKILL.md</a>
           <a href="catalog.json" target="_blank">catalog.json</a>
@@ -333,6 +350,17 @@
         <input id="searchInput" type="search" placeholder="搜索编号、机位、世界观或关键词..." autocomplete="off" />
       </div>
     </header>
+
+    <section class="compare-strip" aria-label="使用前后效果对比">
+      <div class="compare-side">
+        <strong>改造前 · 普通纯文字口播 / PPT 翻页</strong>
+        <span>开场寒暄废话多、画面静态无节奏重拍，剪映手敲文字动画和抠绿幕耗时 2 小时。</span>
+      </div>
+      <div class="compare-side is-good">
+        <strong>改造后 · 口播体检 + 36 款大片动效直出 MP4 / 透明 WebM</strong>
+        <span>先免费测出口播 AI 味并一键切幕送入 Studio，上传配音 MP3 / SRT 自动对齐，直接输出带声 MP4 或透明底插镜。</span>
+      </div>
+    </section>
 
     <div class="filter-bar">
       <div class="filter-row">

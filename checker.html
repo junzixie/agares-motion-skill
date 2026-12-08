@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>口播去 AI 味体检 + 一键送入动效配片 · Agares Motion Studio</title>
+  <style>
+    :root {
+      --bg: #f5f4f0;
+      --surface: #ffffff;
+      --ink: #14161a;
+      --muted: #555b66;
+      --line: #e2dfd7;
+      --accent: #b84209;
+      --accent-dark: #14161a;
+      --pass: #15803d;
+      --warn: #b45309;
+      --fix: #b91c1c;
+      --font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+      --mono: ui-monospace, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-in {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .brand-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: #14161a;
+      color: #ff8a3d;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .nav a:hover { color: var(--ink); }
+    .nav a.active { color: var(--accent); font-weight: 500; }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .sub {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button, select {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 7px;
+      padding: 8px 13px;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { border-color: #b8b3a6; }
+    .btn-dark {
+      background: var(--accent-dark);
+      color: #ffffff;
+      border-color: var(--accent-dark);
+    }
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 28px;
+      align-items: start;
+    }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+    .pane {
+      background: var(--surface);
+      border-top: 2px solid var(--ink);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 13px;
+      font-size: 15px;
+      line-height: 1.65;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+      background: #faf9f6;
+      color: var(--ink);
+    }
+    textarea:focus { border-color: var(--accent); background: #ffffff; }
+    #draftInput { min-height: 230px; }
+    #refInput { min-height: 82px; font-size: 14px; }
+
+    .score-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .score-num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 40px;
+      font-weight: 400;
+      line-height: 1;
+    }
+    .badge {
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      color: #ffffff;
+    }
+    .badge.PASS { background: var(--pass); }
+    .badge.WARN { background: var(--warn); }
+    .badge.NEEDS_FIX { background: var(--fix); }
+    .meta-row {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .check-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .check-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+    }
+    .check-k { color: var(--ink); font-weight: 500; }
+    .tag-ok { color: var(--pass); font-weight: 500; }
+    .tag-warn { color: var(--fix); font-weight: 500; }
+
+    .preview-box {
+      padding: 14px;
+      background: #faf9f6;
+      border-left: 2px solid var(--line);
+      font-size: 14px;
+      line-height: 1.8;
+      white-space: pre-wrap;
+      min-height: 104px;
+    }
+    mark.cliche { background: #fee2e2; color: #991b1b; padding: 1px 4px; border-radius: 3px; }
+    mark.open { background: #fef3c7; color: #92400e; padding: 1px 4px; border-radius: 3px; }
+    .long-sent { text-decoration: underline wavy #b91c1c; text-underline-offset: 4px; }
+
+    .send-box {
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .send-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .toast { font-size: 13px; color: var(--pass); min-height: 20px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-in">
+      <a class="brand" href="index.html">
+        <span class="brand-dot" aria-hidden="true">A</span>
+        <span>Agares Motion Studio</span>
+      </a>
+      <nav class="nav" aria-label="导航">
+        <a href="index.html">36 款动效展厅</a>
+        <a href="checker.html" class="active">口播去 AI 味体检</a>
+        <a href="studio.html">Studio 视频导出</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>口播稿去 AI 味体检 → 一键切幕配动效</h1>
+        <p class="sub">纯本地浏览器规则引擎，零费用检测 AI 禁用词、气口超长句、黄金 3 秒与 16 字查重；定稿后一键送入 Studio 自动配片并导出 MP4。</p>
+      </div>
+      <div class="toolbar">
+        <select id="tierSelect" aria-label="视频时长档位">
+          <option value="short">标准短视频（45–75 秒）</option>
+          <option value="deep">深度拆解（80–135 秒）</option>
+        </select>
+        <button type="button" id="loadBadBtn">载入 AI 味反例</button>
+        <button type="button" id="loadGoodBtn">载入 95 分范例</button>
+        <button type="button" class="btn-dark" id="copyPromptBtn">复制去 AI 味改写指令</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="pane">
+        <label for="draftInput">
+          <span>口播稿正文（粘贴后实时体检）</span>
+          <span style="font-weight:400">建议一句一行 · 15–28 字</span>
+        </label>
+        <textarea id="draftInput" placeholder="把你的口播稿粘贴到这里..."></textarea>
+
+        <label for="refInput">
+          <span>参考来源原文（可选，自动查 16 字连续照抄）</span>
+          <span style="font-weight:400">防洗稿门禁</span>
+        </label>
+        <textarea id="refInput" placeholder="若参考了新闻或竞品稿，可粘在此处检测连续雷同片段..."></textarea>
+
+        <div class="send-box">
+          <div style="font-size:13px;color:var(--muted)">第二步：把这份口播稿自动按句群切分成多幕动效，送入 Studio 预览并直出 MP4</div>
+          <div class="send-row">
+            <select id="sendAspect" aria-label="目标画幅">
+              <option value="9:16">9:16 竖屏（抖音 / 小红书）</option>
+              <option value="16:9">16:9 横屏（B站 / 教程）</option>
+            </select>
+            <select id="sendSkin" aria-label="目标世界观">
+              <option value="dark-cinema">暗夜影院（黑金 / 冰蓝）</option>
+              <option value="warm-editorial">暖纸编辑部（暖纸 / 朱红）</option>
+              <option value="swiss-white">瑞士白画廊（纯白 / 荧光黄）</option>
+              <option value="cyber-terminal">极客终端（深炭 / 荧光青）</option>
+            </select>
+          </div>
+          <button type="button" class="btn-accent" id="sendToStudioBtn" style="padding:11px 16px;font-size:14px">
+            一键切幕 → 送入 Studio 自动配片并导出 MP4 →
+          </button>
+          <div class="toast" id="copyToast" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="pane">
+        <div class="score-head">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">口播健康度评分</div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span class="score-num" id="scoreNum">100</span>
+              <span class="badge PASS" id="statusBadge">PASS</span>
+            </div>
+          </div>
+          <div class="meta-row">
+            <span id="wordCount">0 词</span>
+            <span id="estSec">预估 0s</span>
+          </div>
+        </div>
+
+        <div class="check-list" id="checkList"></div>
+
+        <div>
+          <label style="margin-bottom:8px">
+            <span>逐句病灶高亮（红底=禁用词 · 黄底=弱开场 · 波浪线=超 45 字长句）</span>
+          </label>
+          <div class="preview-box" id="highlightPreview"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const AI_CLICHES = [
+      '然而','因此','此外','综上所述','总而言之','毫无疑问','显而易见','与此同时',
+      '值得注意的是','不难发现','毋庸置疑','众所周知','在当今','随着科技的不断发展',
+      '赋能','重塑','颠覆性','里程碑','划时代','不容忽视','全方位','一站式','深度融合',
+      '极具震撼','史诗级','天花板级','彻底改变','重新定义','引发全网热议','王炸','炸裂'
+    ];
+    const BAD_OPENERS = [
+      '大家好','欢迎来到','欢迎回到','今天我们来聊聊','今天给大家分享','今天带大家看看',
+      '哈喽大家好','各位小伙伴','朋友们大家好','最近很多人问我'
+    ];
+    const FILLERS = ['其实','就是说','然后','对吧','那么','所以说','怎么说呢','说白了'];
+
+    const SAMPLE_BAD = `大家好，欢迎来到今天的 AI 资讯分享。在当今随着科技的不断发展，某公司昨晚发布了划时代的王炸模型，这毫无疑问是一个里程碑式的重大突破，然而很多普通用户可能还不清楚它到底能如何全方位赋能日常工作并且彻底改变我们从选题写稿到后期剪辑的完整生产流程，其实说白了然后就是说这东西确实不容忽视。综上所述，这款颠覆性产品非常值得大家立即关注。`;
+    const SAMPLE_GOOD = `别再对着绿幕手动抠像了。
+把网页导出的透明底动效直接拖进剪映，30 秒就能叠在实拍口播上面。
+实测用纯本地 Canvas2D 引擎渲染，打开 Chrome 改两行字就行。
+不需要配显卡环境，也不用花钱买云端算力会员。
+而且今天刚加上了浏览器离线编码，直接就能导出 H.264 高清 MP4。
+你甚至可以直接拖进来一段配音 MP3，再丢一份 SRT 字幕文件。
+系统会自动按时间轴切好 5 幕不重复的动效，声画同步直接出片。
+整套工具完全免费开源，零服务器成本，打开网页就能上手。
+不信你现在就点左下角这个暖橙色按钮，把这段稿子直接送进 Studio 试跑一版。
+三分钟走完一遍，成片直接就能发抖音和小红书。`;
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    function normalizeText(s) {
+      return s.replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, '').toLowerCase();
+    }
+    function splitSentences(text) {
+      return text.replace(/\r/g, '\n').split(/[。！？!?\n]+/).map((s) => s.trim()).filter(Boolean);
+    }
+
+    function runAudit(text, refText, tier) {
+      let score = 100;
+      const issues = [];
+      let clicheTotal = 0;
+      for (const w of AI_CLICHES) {
+        const cnt = text.split(w).length - 1;
+        if (cnt > 0) clicheTotal += cnt;
+      }
+      if (clicheTotal > 0) {
+        score -= Math.min(35, clicheTotal * 6);
+        issues.push(`命中 ${clicheTotal} 处书面/AI 味禁用词`);
+      }
+
+      const sents = splitSentences(text);
+      const longSentences = sents.filter((s) => s.length > 45);
+      const longestLen = sents.reduce((m, s) => Math.max(m, s.length), 0);
+      if (longSentences.length > 0) {
+        score -= Math.min(25, longSentences.length * 8);
+        issues.push(`发现 ${longSentences.length} 句超过 45 字（最长 ${longestLen} 字）`);
+      }
+
+      const firstChunk = (sents[0] || '').slice(0, 28);
+      const matchedOpen = BAD_OPENERS.find((p) => firstChunk.includes(p)) || '';
+      if (matchedOpen) {
+        score -= 15;
+        issues.push(`开头前 3 秒命中泛化套话「${matchedOpen}」`);
+      }
+
+      let fillerTotal = 0;
+      for (const f of FILLERS) fillerTotal += text.split(f).length - 1;
+      if (fillerTotal > 6) {
+        score -= Math.min(15, (fillerTotal - 6) * 3);
+        issues.push(`口头禅偏多（${fillerTotal} 次）`);
+      }
+
+      const overlaps = [];
+      if (refText.trim()) {
+        const a = normalizeText(text);
+        const b = normalizeText(refText);
+        for (let i = 0; i <= a.length - 16; i += 4) {
+          const sub = a.slice(i, i + 16);
+          if (b.includes(sub)) { overlaps.push(sub); i += 12; }
+        }
+        if (overlaps.length > 0) {
+          score -= Math.min(25, overlaps.length * 10);
+          issues.push(`发现 ${overlaps.length} 处与参考原文连续 16 字雷同`);
+        }
+      }
+
+      const tokens = text.match(/[\u4e00-\u9fff]|[A-Za-z0-9]+/g) || [];
+      const charCount = tokens.length;
+      const estSeconds = Math.round((charCount / 4.2) * 10) / 10;
+      const minS = tier === 'deep' ? 80 : 45;
+      const maxS = tier === 'deep' ? 135 : 75;
+      const durMsg = `约 ${charCount} 词 · 预估 ${estSeconds}s（建议 ${minS}–${maxS}s）`;
+      let durWarn = false;
+      if (charCount > 0 && (estSeconds < minS * 0.6 || estSeconds > maxS * 1.4)) {
+        durWarn = true;
+        score -= 10;
+        issues.push(`时长偏离目标档位（${durMsg}）`);
+      }
+
+      score = Math.max(0, Math.min(100, score));
+      const hasHigh = clicheTotal >= 3 || longestLen > 65 || Boolean(matchedOpen) || overlaps.length > 0;
+      const status = (score >= 85 && !hasHigh) ? 'PASS' : (score >= 65 ? 'WARN' : 'NEEDS_FIX');
+      return { score, status, charCount, estSeconds, clicheTotal, longSentences, longestLen, matchedOpen, fillerTotal, overlaps, durWarn, durMsg, issues };
+    }
+
+    function renderHighlight(rawText, audit) {
+      if (!rawText.trim()) return '<span style="color:#6e6e73">输入或载入样例后，这里会实时标出 AI 味禁用词与超长句...</span>';
+      const chunks = rawText.split(/([。！？!?\n]+)/);
+      let html = '';
+      for (let i = 0; i < chunks.length; i += 2) {
+        const sentence = chunks[i] || '';
+        const sep = chunks[i + 1] || '';
+        let safe = escapeHtml(sentence);
+        for (const w of AI_CLICHES) safe = safe.split(w).join(`<mark class="cliche">${w}</mark>`);
+        if (i === 0 && audit.matchedOpen) safe = safe.split(audit.matchedOpen).join(`<mark class="open">${audit.matchedOpen}</mark>`);
+        if (sentence.trim().length > 45) safe = `<span class="long-sent">${safe}</span>`;
+        html += safe + escapeHtml(sep);
+      }
+      return html;
+    }
+
+    let lastAudit = null;
+    function update() {
+      const draft = document.getElementById('draftInput').value;
+      const ref = document.getElementById('refInput').value;
+      const tier = document.getElementById('tierSelect').value;
+      const res = runAudit(draft, ref, tier);
+      lastAudit = res;
+      document.getElementById('scoreNum').textContent = res.score;
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = res.status;
+      badge.className = `badge ${res.status}`;
+      document.getElementById('wordCount').textContent = `${res.charCount} 词`;
+      document.getElementById('estSec').textContent = `预估 ${res.estSeconds}s`;
+
+      const rows = [
+        ['1. AI 味禁用词', res.clicheTotal ? `命中 ${res.clicheTotal} 处` : '未发现禁用词', !res.clicheTotal],
+        ['2. 口播呼吸句长', res.longSentences.length ? `超 45 字 ${res.longSentences.length} 句（最长 ${res.longestLen} 字）` : `通过（最长 ${res.longestLen} 字）`, res.longSentences.length === 0],
+        ['3. 黄金 3 秒开场', res.matchedOpen ? `命中套话「${res.matchedOpen}」` : '无寒暄套话', !res.matchedOpen],
+        ['4. 口头禅密度', `出现 ${res.fillerTotal} 次（阈值 <= 6）`, res.fillerTotal <= 6],
+        ['5. 16 字来源查重', res.overlaps.length ? `发现 ${res.overlaps.length} 处雷同` : '通过 / 未提供原文', res.overlaps.length === 0],
+        ['6. 目标口播时长', res.durMsg, !res.durWarn]
+      ];
+      document.getElementById('checkList').innerHTML = rows.map(([label, val, ok]) => `
+        <div class="check-row">
+          <span class="check-k">${label}</span>
+          <span class="${ok ? 'tag-ok' : 'tag-warn'}">${val}</span>
+        </div>
+      `).join('');
+      document.getElementById('highlightPreview').innerHTML = renderHighlight(draft, res);
+    }
+
+    document.getElementById('draftInput').addEventListener('input', update);
+    document.getElementById('refInput').addEventListener('input', update);
+    document.getElementById('tierSelect').addEventListener('change', update);
+    document.getElementById('loadBadBtn').addEventListener('click', () => { document.getElementById('draftInput').value = SAMPLE_BAD; update(); });
+    document.getElementById('loadGoodBtn').addEventListener('click', () => { document.getElementById('draftInput').value = SAMPLE_GOOD; update(); });
+
+    document.getElementById('copyPromptBtn').addEventListener('click', async () => {
+      const draft = document.getElementById('draftInput').value.trim();
+      if (!draft) return;
+      const diag = lastAudit && lastAudit.issues.length ? lastAudit.issues.map((it, i) => `${i + 1}. ${it}`).join('\n') : '当前稿件已接近达标，请再精修得更口语抓人。';
+      const prompt = `你是一位短视频口播编导。以下稿件本地体检仅得 ${lastAudit.score} 分（${lastAudit.status}）：\n${diag}\n\n请按硬要求重写成 90 分以上人话口播稿：前 3 秒直接抛结论/数字；一句一行 15-28 字；严禁“然而/赋能/重塑/综上所述/王炸”。\n\n原稿：\n${draft}`;
+      try {
+        await navigator.clipboard.writeText(prompt);
+        document.getElementById('copyToast').textContent = '已复制改写指令，直接粘给豆包 / DeepSeek / Claude 即可。';
+      } catch {
+        document.getElementById('copyToast').textContent = '请手动复制文本内容。';
+      }
+    });
+
+    document.getElementById('sendToStudioBtn').addEventListener('click', () => {
+      const draft = document.getElementById('draftInput').value.trim();
+      const sents = splitSentences(draft);
+      if (!sents.length) {
+        document.getElementById('copyToast').textContent = '请先输入口播稿或点右上角载入范例。';
+        return;
+      }
+      const scenes = sents.slice(0, 6).map((s) => ({
+        text: s,
+        duration: Math.max(2.4, Math.min(4.8, Math.round((s.length / 4.2) * 10) / 10)),
+      }));
+      const payload = {
+        title: `口播配片_${scenes.length}幕`,
+        aspectRatio: document.getElementById('sendAspect').value,
+        skin: document.getElementById('sendSkin').value,
+        scenes,
+      };
+      localStorage.setItem('agares_pending_scenes', JSON.stringify(payload));
+      location.href = 'studio.html?from=checker';
+    });
+
+    document.getElementById('draftInput').value = SAMPLE_GOOD;
+    update();
+  </script>
+</body>
+</html>

@@ -1,16 +1,15 @@
 ---
 name: agares-motion-skill
 description: >-
-  Agares Motion Skill (v3.0) — 36 high-density Canvas2D motion-graphics
-  components across 4 visual worldviews (dark-cinema, warm-editorial,
-  swiss-white, cyber-terminal), A/B/C/D camera-slot directing rules, Alpha
-  transparent WebM/PNG export for Jianying/CapCut overlay, scenes.json batch
-  import, and 9:16 safe-zone guide.
+  Agares Motion Studio (v4.0) — 口播去 AI 味体检 + 36 high-density Canvas2D
+  motion-graphics components across 4 visual worldviews, offline H.264 MP4
+  encoding with voiceover audio & SRT auto-beat sync, Alpha transparent WebM/PNG
+  export for Jianying/CapCut overlay, and scenes.json batch import.
 ---
 
-# Agares Skill 组件动效库（`agares-motion-skill` v3.0）
+# Agares Motion Studio（`agares-motion-skill` v4.0）
 
-纯静态零依赖 Canvas2D 动效组件库与 AI 分镜 Skill，内置 **36 款高密度组件（`#01`～`#36`）**、**4 套视觉世界观**、**A/B/C/D 四机位选镜体系** 与 **Alpha 透明通道直出**。
+纯静态零依赖 Canvas2D 动效工作台与 AI 分镜 Skill，打通 **口播去 AI 味体检（`checker.html`）→ 36 款高密度组件（`#01`～`#36`）与 4 套世界观 → 离线 H.264 MP4（含配音 MP3/WAV 混音与 SRT 自动切幕）+ Alpha 透明底 WebM 双格式直出**。
 
 ---
 
@@ -90,5 +89,6 @@ window.warmOrangeStudio.setSkin('dark-cinema');
 window.warmOrangeStudio.setTransparentBg(true);
 window.warmOrangeStudio.setSafeZone(true);
 window.warmOrangeStudio.importScenesJson(scenesJsonObj);
+await window.warmOrangeStudio.exportMP4('agares_reel');
 await window.warmOrangeStudio.exportWebM('agares_reel');
 ```

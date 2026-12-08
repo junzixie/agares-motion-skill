@@ -1,9 +1,10 @@
-# Agares Skill 组件动效库（`agares-motion-skill`）
+# Agares Motion Studio（`agares-motion-skill` v4.0）
 
-**36 款高视觉密度 Canvas2D 动效组件 + 4 套视觉世界观 + Alpha 透明通道直出 + AI Agent Skill** —— 纯静态零服务器成本，打开网页即可按 **A/B/C/D 机位** 与 **4 套视觉世界观** 预览、改字换数、粘贴 `scenes.json` 批量连播、开启 **透明背景（Alpha 通道）** 导出直接拖进剪映叠加实拍原片，或装进 **Codex / Claude Code / Antigravity** 一句话自动配片。
+**口播去 AI 味体检 + 36 款高视觉密度 Canvas2D 动效 + 浏览器离线直出 H.264 MP4（支持配音混音 & SRT 自动配镜）+ Alpha 透明底 WebM + AI Agent Skill** —— 纯静态零服务器成本，打开浏览器即可完成从口播质检到成片导出的全流程。
 
 - **在线组件展厅**：https://junzixie.github.io/agares-motion-skill/
-- **在线 Studio 编辑器**：https://junzixie.github.io/agares-motion-skill/studio.html
+- **口播去 AI 味体检 + 一键送入配片**：https://junzixie.github.io/agares-motion-skill/checker.html
+- **在线 Studio 编辑器（MP4 / 透明 WebM / 配音 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
 - **机器可读组件目录**：https://junzixie.github.io/agares-motion-skill/catalog.json
 - **Skill 入口文档**：[SKILL.md](SKILL.md)
 - **零门槛提示词模板**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
@@ -94,4 +95,5 @@
 ## 五、开源协议与致谢（License & Attribution）
 
 - 本项目主体基于 **MIT License** 开源（`Copyright (c) 2026 junzixie`，见 [LICENSE](LICENSE)）。
+- 浏览器离线 MP4 编码模块 `assets/mediabunny.js` 使用未修改的 **Mediabunny 1.66.4**（MPL-2.0，许可原文见 [assets/MEDIABUNNY-LICENSE.txt](assets/MEDIABUNNY-LICENSE.txt)）。
 - 部分场景构图灵感借鉴自开源项目 OrenCut Studio 并以纯 Canvas2D 引擎独立重构实现，依据 MIT 协议保留原作者署名（`Copyright (c) 2026 FredTalk`，完整声明见 [NOTICE](NOTICE)）。

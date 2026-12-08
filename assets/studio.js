@@ -15,6 +15,10 @@
   let transparentBg = false;
   let compState = {};
   let importedProject = null;
+  let uploadedAudioBuffer = null;
+  let uploadedAudioEl = null;
+  let uploadedAudioName = '';
+  let uploadedAudioUrl = '';
 
   const $ = (id) => document.getElementById(id);
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -753,7 +757,152 @@
     engine.startLoop((cur, total) => {
       $('scrubber').value = Math.round((cur / total) * 1000);
       $('clockTxt').textContent = `${cur.toFixed(2)}s / ${total.toFixed(2)}s`;
+      if (uploadedAudioEl && engine.playing && !engine._isExporting) {
+        if (cur < uploadedAudioEl.duration) {
+          if (uploadedAudioEl.paused) uploadedAudioEl.play().catch(() => {});
+          if (Math.abs(uploadedAudioEl.currentTime - cur) > 0.35) uploadedAudioEl.currentTime = cur;
+        } else if (!uploadedAudioEl.paused) {
+          uploadedAudioEl.pause();
+        }
+      } else if (uploadedAudioEl && !engine.playing && !uploadedAudioEl.paused) {
+        uploadedAudioEl.pause();
+      }
     });
+
+    function parseSrtTime(tStr) {
+      const m = String(tStr || '').trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+      if (!m) return 0;
+      return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
+    }
+
+    function buildScenesFromSubtitleCues(cues, titleText) {
+      const slotCycle = ['01', '24', '25', '35', '29', '20'];
+      const picked = [];
+      const maxCues = Math.min(8, Math.max(1, cues.length));
+      for (let i = 0; i < maxCues; i++) {
+        const cue = cues[i];
+        const compId = slotCycle[i % slotCycle.length];
+        const base = clone(compState[compId]);
+        const cleanText = String(cue.text || '').replace(/[，。！？、；：""''（）,.!?;:]+/g, ' ').replace(/\s+/g, ' ').trim();
+        base.subtitle = cleanText.slice(0, 26);
+        const words = cleanText.split(' ').filter((w) => w.length >= 2);
+        base.subtitleHighlight = (words[0] || cleanText.slice(0, 4)).slice(0, 5);
+        base.duration = Math.max(1.8, Math.min(5.5, Number(cue.duration) || 3.6));
+        if (base.title !== undefined) base.title = cleanText.slice(0, 14) || base.title;
+        if (base.heading !== undefined) base.heading = cleanText.slice(0, 14) || base.heading;
+        if (base.headline !== undefined) base.headline = cleanText.slice(0, 14) || base.headline;
+        picked.push(base);
+      }
+      return {
+        title: titleText || `SRT_自动配镜_${picked.length}幕`,
+        aspectRatio: activeAspect,
+        skin: activeSkin,
+        transparentBg,
+        fps: 30,
+        scenes: picked,
+      };
+    }
+
+    function parseSrtToScenes(srtText, fileName) {
+      const blocks = String(srtText || '').replace(/\r/g, '').trim().split(/\n\s*\n/);
+      const rawCues = [];
+      for (const b of blocks) {
+        const lines = b.split('\n').map((s) => s.trim()).filter(Boolean);
+        const timeIdx = lines.findIndex((ln) => ln.includes('-->'));
+        if (timeIdx >= 0) {
+          const [sStr, eStr] = lines[timeIdx].split('-->');
+          const start = parseSrtTime(sStr);
+          const end = parseSrtTime(eStr);
+          const text = lines.slice(timeIdx + 1).join(' ').trim();
+          if (text) rawCues.push({ start, end, duration: Math.max(1.8, end - start), text });
+        }
+      }
+      if (!rawCues.length) {
+        const plainLines = String(srtText || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s.length >= 4);
+        plainLines.forEach((ln) => rawCues.push({ duration: Math.max(2.2, Math.min(4.6, ln.length / 4.2)), text: ln }));
+      }
+      if (!rawCues.length) throw new Error('未解析出有效字幕条目，请检查 SRT 或逐行文本格式');
+      // Merge short consecutive cues into 3-6 visual beats when too many cues exist
+      const grouped = [];
+      const targetBeats = Math.min(6, Math.max(2, Math.ceil(rawCues.length / 2)));
+      const stride = Math.max(1, Math.ceil(rawCues.length / targetBeats));
+      for (let i = 0; i < rawCues.length; i += stride) {
+        const slice = rawCues.slice(i, i + stride);
+        const dur = slice.reduce((acc, x) => acc + x.duration, 0);
+        grouped.push({ duration: dur, text: slice.map((x) => x.text).join(' ') });
+      }
+      return buildScenesFromSubtitleCues(grouped, (fileName || 'SRT_字幕自动配镜').replace(/\.[^.]+$/, ''));
+    }
+
+    const updateAudioUI = () => {
+      const line = $('audioStatusLine');
+      const clr = $('clearAudioBtn');
+      if (!line) return;
+      const span = line.querySelector('span');
+      if (uploadedAudioBuffer) {
+        if (span) span.textContent = `已载入配音：${uploadedAudioName}（${uploadedAudioBuffer.duration.toFixed(1)}s · 导出 MP4 自动混音）`;
+        if (clr) clr.hidden = false;
+      } else {
+        if (span) span.textContent = '未导入配音（导出 MP4 时可自动封装音轨）';
+        if (clr) clr.hidden = true;
+      }
+    };
+
+    if ($('uploadAudioBtn') && $('audioFileInput')) {
+      $('uploadAudioBtn').onclick = () => $('audioFileInput').click();
+      $('audioFileInput').onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          setStatus(`正在解码配音文件：${file.name}...`);
+          const arr = await file.arrayBuffer();
+          const AC = global.AudioContext || global.webkitAudioContext;
+          const actx = new AC();
+          uploadedAudioBuffer = await actx.decodeAudioData(arr.slice(0));
+          actx.close().catch(() => {});
+          if (uploadedAudioUrl) URL.revokeObjectURL(uploadedAudioUrl);
+          uploadedAudioUrl = URL.createObjectURL(file);
+          if (uploadedAudioEl) { uploadedAudioEl.pause(); }
+          uploadedAudioEl = new Audio(uploadedAudioUrl);
+          uploadedAudioName = file.name;
+          updateAudioUI();
+          setStatus(`配音已就绪：${file.name}（${uploadedAudioBuffer.duration.toFixed(1)}s），预览与 MP4 导出均已绑定`);
+        } catch (err) {
+          setStatus(`配音解码失败：${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
+      };
+    }
+
+    if ($('clearAudioBtn')) {
+      $('clearAudioBtn').onclick = () => {
+        if (uploadedAudioEl) { uploadedAudioEl.pause(); uploadedAudioEl = null; }
+        if (uploadedAudioUrl) { URL.revokeObjectURL(uploadedAudioUrl); uploadedAudioUrl = ''; }
+        uploadedAudioBuffer = null;
+        uploadedAudioName = '';
+        updateAudioUI();
+        setStatus('已移除导入配音');
+      };
+    }
+
+    if ($('importSrtBtn') && $('srtFileInput')) {
+      $('importSrtBtn').onclick = () => $('srtFileInput').click();
+      $('srtFileInput').onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const txt = await file.text();
+          const proj = parseSrtToScenes(txt, file.name);
+          importScenesJson(proj);
+          setStatus(`已根据字幕 ${file.name} 自动切出 ${proj.scenes.length} 幕动效并串联预览！`);
+        } catch (err) {
+          setStatus(`SRT 导入失败：${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
+      };
+    }
 
     $('searchInput').oninput = renderCompList;
     $('groupFilter').onchange = renderCompList;
@@ -773,8 +922,22 @@
     };
 
     $('arSelect').onchange = (e) => { activeAspect = e.target.value; syncEngine(false); setStatus(`已切换画幅：${activeAspect}`); };
-    $('playBtn').onclick = () => { engine.playing = !engine.playing; $('playBtn').textContent = engine.playing ? '⏸ 暂停' : '▶ 播放'; };
-    $('replayBtn').onclick = () => { engine.curTime = 0; engine.lastCueKey = ''; engine.playing = true; $('playBtn').textContent = '⏸ 暂停'; };
+    $('playBtn').onclick = () => {
+      engine.playing = !engine.playing;
+      $('playBtn').textContent = engine.playing ? '⏸ 暂停' : '▶ 播放';
+      if (uploadedAudioEl) {
+        if (engine.playing && engine.curTime < uploadedAudioEl.duration) {
+          uploadedAudioEl.currentTime = engine.curTime;
+          uploadedAudioEl.play().catch(() => {});
+        } else {
+          uploadedAudioEl.pause();
+        }
+      }
+    };
+    $('replayBtn').onclick = () => {
+      engine.curTime = 0; engine.lastCueKey = ''; engine.playing = true; $('playBtn').textContent = '⏸ 暂停';
+      if (uploadedAudioEl) { uploadedAudioEl.currentTime = 0; uploadedAudioEl.play().catch(() => {}); }
+    };
     $('sfxBtn').onclick = () => { engine.sfxEnabled = !engine.sfxEnabled; $('sfxBtn').textContent = engine.sfxEnabled ? '🔊 音效：开' : '🔇 音效：关'; };
     if (transparentBtn) {
       transparentBtn.onclick = () => {
@@ -876,6 +1039,23 @@
       renderInspectorForm(); syncEngine(true); setStatus(`已恢复组件 #${comp.id} 默认示例`);
     };
 
+    const exportMp4Btn = $('exportMp4Btn');
+    if (exportMp4Btn) {
+      exportMp4Btn.onclick = async () => {
+        exportMp4Btn.disabled = true;
+        try {
+          const name = mode === 'imported'
+            ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
+            : (mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`);
+          await engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer });
+        } catch (err) {
+          setStatus(err.message);
+        } finally {
+          exportMp4Btn.disabled = false;
+        }
+      };
+    }
+
     $('exportBtn').onclick = async () => {
       try {
         const name = mode === 'imported'
@@ -947,7 +1127,26 @@
       },
       getProjectJson: () => buildCurrentProject(),
       exportWebM: (name) => engine.exportWebM(name, setStatus),
+      exportMP4: (name, opts) => engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, ...(opts || {}) }),
     };
+
+    // Auto-load scenes sent from checker.html ("一键切幕送入 Studio")
+    try {
+      const pendingRaw = localStorage.getItem('agares_pending_scenes');
+      if (pendingRaw && (params.get('from') === 'checker' || !params.get('id'))) {
+        localStorage.removeItem('agares_pending_scenes');
+        const pendingObj = JSON.parse(pendingRaw);
+        if (pendingObj && Array.isArray(pendingObj.scenes) && pendingObj.scenes.length) {
+          const built = buildScenesFromSubtitleCues(pendingObj.scenes, pendingObj.title || '口播体检自动配片');
+          if (pendingObj.aspectRatio === '9:16' || pendingObj.aspectRatio === '16:9') built.aspectRatio = pendingObj.aspectRatio;
+          if (pendingObj.skin) built.skin = pendingObj.skin;
+          importScenesJson(built);
+          setStatus(`已自动载入口播体检切分的 ${built.scenes.length} 幕分镜！可直接点右下角「导出 MP4」`);
+        }
+      }
+    } catch {
+      // Ignore malformed storage payload
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);
