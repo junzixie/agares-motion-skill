@@ -777,6 +777,17 @@ canvas#stage.is-transparent {
   display: flex;
   justify-content: space-between;
   gap: 8px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.imported-pill:hover {
+  border-color: var(--border-strong);
+}
+.imported-pill.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.field {
+  line-height: 1.45;
 }
 .imported-pill span:last-child {
   color: var(--muted);

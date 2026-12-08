@@ -1,13 +1,21 @@
-# Agares Motion Studio（`agares-motion-skill` v4.0）
+# Agares Motion Studio（`agares-motion-skill` v4.1）
 
-**口播去 AI 味体检 + 36 款高视觉密度 Canvas2D 动效 + 浏览器离线直出 H.264 MP4（支持配音混音 & SRT 自动配镜）+ Alpha 透明底 WebM + AI Agent Skill** —— 纯静态零服务器成本，打开浏览器即可完成从口播质检到成片导出的全流程。
+**口播去 AI 味体检 + 36 款高视觉密度 Canvas2D 动效 + 多幕逐幕精修时间轴 + 浏览器离线直出 H.264 MP4（支持配音混音 & SRT 自动配镜）+ Alpha 透明底 WebM + AI Agent Skill** —— 纯静态零服务器成本，打开浏览器即可完成从口播质检到成片导出的全流程。
 
-- **在线组件展厅**：https://junzixie.github.io/agares-motion-skill/
-- **口播去 AI 味体检 + 一键送入配片**：https://junzixie.github.io/agares-motion-skill/checker.html
-- **在线 Studio 编辑器（MP4 / 透明 WebM / 配音 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
+- **在线组件展厅（36 款动效）**：https://junzixie.github.io/agares-motion-skill/
+- **口播去 AI 味体检 → 一键切幕送入配片**：https://junzixie.github.io/agares-motion-skill/checker.html
+- **在线 Studio 编辑器（逐幕精修 / MP4 / 透明 WebM / 配音 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
 - **机器可读组件目录**：https://junzixie.github.io/agares-motion-skill/catalog.json
-- **Skill 入口文档**：[SKILL.md](SKILL.md)
-- **零门槛提示词模板**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
+- **Skill 入口文档**：[SKILL.md](SKILL.md) · **零门槛提示词**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
+- **姊妹开源项目（前端去 AI 味 + 艺术落地页 Skill）**：[junzixie/ui-craft](https://github.com/junzixie/ui-craft)
+
+<p align="center">
+  <a href="https://junzixie.github.io/agares-motion-skill/"><img src="./docs/gallery-overview.png" width="100%" alt="Agares Motion Studio 36 款动效组件展厅与 4 套视觉世界观筛选"></a>
+</p>
+
+<p align="center">
+  <a href="https://junzixie.github.io/agares-motion-skill/checker.html"><img src="./docs/checker-overview.png" width="100%" alt="口播去 AI 味零费用体检器与一键送入 Studio 配片"></a>
+</p>
 
 ---
 

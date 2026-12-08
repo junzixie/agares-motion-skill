@@ -15,6 +15,7 @@
   let transparentBg = false;
   let compState = {};
   let importedProject = null;
+  let activeSceneIdx = 0;
   let uploadedAudioBuffer = null;
   let uploadedAudioEl = null;
   let uploadedAudioName = '';
@@ -50,14 +51,24 @@
       };
     }
     if (mode === 'reel') {
-      const reelIds = ['01', '22', '24', '25', '35'];
+      if (!importedProject || !Array.isArray(importedProject.scenes) || !importedProject.scenes.length) {
+        const reelIds = ['01', '22', '24', '25', '35'];
+        importedProject = {
+          title: 'Agares Motion Studio_5幕整片样例',
+          aspectRatio: activeAspect,
+          skin: activeSkin,
+          transparentBg,
+          fps: 30,
+          scenes: reelIds.map((id) => clone(compState[id])),
+        };
+      }
       return {
-        title: 'Agares Skill 组件动效库_5幕整片样例',
+        title: importedProject.title || 'Agares Motion Studio_多幕整片',
         aspectRatio: activeAspect,
         skin: activeSkin,
         transparentBg,
         fps: 30,
-        scenes: reelIds.map((id) => clone(compState[id])),
+        scenes: clone(importedProject.scenes),
       };
     }
     const comp = getComp(activeCompId);
@@ -258,35 +269,140 @@
     return el;
   }
 
+  function seekToScene(idx) {
+    if (!importedProject || !Array.isArray(importedProject.scenes)) return;
+    let startT = 0;
+    for (let i = 0; i < idx && i < importedProject.scenes.length; i++) {
+      startT += Number(importedProject.scenes[i].duration || 4);
+    }
+    engine.curTime = Math.min(startT + 0.35, Math.max(0, engine.totalDuration - 0.05));
+    engine.renderAt(engine.curTime);
+  }
+
   function renderInspectorForm() {
     const box = $('dynamicForm');
     box.innerHTML = '';
-    if (mode === 'imported' && importedProject) {
-      const note = document.createElement('div');
-      note.className = 'list-row';
-      note.innerHTML = `<div style="font-weight:700;color:#f4f6fa">已导入 scenes.json（共 ${(importedProject.scenes || []).length} 幕）</div><div style="color:#8b95a7;line-height:1.5">可切换上方画幅与皮肤，直接点下方导出整片 WebM，或再次点击「导入 scenes.json」替换。</div>`;
-      box.appendChild(note);
+    let d = null;
+
+    if (mode === 'imported' || mode === 'reel') {
+      if (!importedProject || !Array.isArray(importedProject.scenes) || !importedProject.scenes.length) {
+        const reelIds = ['01', '22', '24', '25', '35'];
+        importedProject = {
+          title: 'Agares Motion Studio_5幕整片样例',
+          aspectRatio: activeAspect,
+          skin: activeSkin,
+          transparentBg,
+          fps: 30,
+          scenes: reelIds.map((id) => clone(compState[id])),
+        };
+      }
+      const scenes = importedProject.scenes;
+      if (activeSceneIdx >= scenes.length) activeSceneIdx = Math.max(0, scenes.length - 1);
+
+      const headerCard = document.createElement('div');
+      headerCard.className = 'list-row';
+      headerCard.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="color:#f4f6fa">多幕时间轴（共 ${scenes.length} 幕 · 点击逐幕精修）</strong><span style="font-size:11px;color:#ff8a3d">正在编辑 #${String(activeSceneIdx + 1).padStart(2, '0')}</span></div>`;
+
       const list = document.createElement('div');
       list.className = 'imported-list';
-      (importedProject.scenes || []).forEach((sc, idx) => {
-        const row = document.createElement('div');
-        row.className = 'imported-pill';
-        row.innerHTML = `<span>#${String(idx + 1).padStart(2, '0')} · ${sc.type || 'unknown'}</span><span>${Number(sc.duration || 4).toFixed(1)}s</span>`;
+      list.style.marginTop = '8px';
+      scenes.forEach((sc, idx) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'imported-pill' + (idx === activeSceneIdx ? ' is-selected' : '');
+        row.style.width = '100%';
+        row.style.cursor = 'pointer';
+        row.style.textAlign = 'left';
+        const compMeta = catalog.components.find((c) => c.type === sc.type);
+        const label = compMeta ? `${compMeta.name}` : (sc.type || 'unknown');
+        row.innerHTML = `<span>#${String(idx + 1).padStart(2, '0')} · ${label}</span><span>${Number(sc.duration || 4).toFixed(1)}s</span>`;
+        row.onclick = () => {
+          activeSceneIdx = idx;
+          renderInspectorForm();
+          updateHeader();
+          seekToScene(idx);
+          setStatus(`正在编辑第 ${idx + 1} 幕（${label}），修改即时生效`);
+        };
         list.appendChild(row);
       });
-      box.appendChild(list);
-      return;
-    }
-    if (mode === 'reel') {
-      const note = document.createElement('div');
-      note.className = 'list-row';
-      note.innerHTML = '<div style="font-weight:700;color:#f4f6fa">整片连播模式</div><div style="color:#8b95a7;line-height:1.5">串联 #01、#16、#17、#18、#20 五个动效组件。切回「单组件编辑」修改任意文案后，这里会自动同步。</div>';
-      box.appendChild(note);
-      return;
-    }
+      headerCard.appendChild(list);
 
-    const comp = getComp(activeCompId);
-    const d = compState[comp.id];
+      const ops = document.createElement('div');
+      ops.className = 'btn-row';
+      ops.style.marginTop = '8px';
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button'; addBtn.className = 'btn-secondary'; addBtn.textContent = '+ 加一幕';
+      addBtn.onclick = () => {
+        const nextComp = catalog.components[(scenes.length * 3) % catalog.components.length];
+        scenes.splice(activeSceneIdx + 1, 0, clone(nextComp.defaultData));
+        activeSceneIdx = activeSceneIdx + 1;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+        setStatus(`已新增第 ${activeSceneIdx + 1} 幕（${nextComp.name}）`);
+      };
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button'; upBtn.className = 'btn-secondary'; upBtn.textContent = '↑ 上移';
+      upBtn.disabled = activeSceneIdx === 0;
+      upBtn.onclick = () => {
+        if (activeSceneIdx <= 0) return;
+        const tmp = scenes[activeSceneIdx - 1];
+        scenes[activeSceneIdx - 1] = scenes[activeSceneIdx];
+        scenes[activeSceneIdx] = tmp;
+        activeSceneIdx -= 1;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+      };
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button'; downBtn.className = 'btn-secondary'; downBtn.textContent = '↓ 下移';
+      downBtn.disabled = activeSceneIdx >= scenes.length - 1;
+      downBtn.onclick = () => {
+        if (activeSceneIdx >= scenes.length - 1) return;
+        const tmp = scenes[activeSceneIdx + 1];
+        scenes[activeSceneIdx + 1] = scenes[activeSceneIdx];
+        scenes[activeSceneIdx] = tmp;
+        activeSceneIdx += 1;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+      };
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button'; delBtn.className = 'btn-secondary'; delBtn.textContent = '删本幕';
+      delBtn.disabled = scenes.length <= 1;
+      delBtn.onclick = () => {
+        if (scenes.length <= 1) return;
+        scenes.splice(activeSceneIdx, 1);
+        activeSceneIdx = Math.max(0, activeSceneIdx - 1);
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+        setStatus(`已删除该幕，当前剩余 ${scenes.length} 幕`);
+      };
+      ops.appendChild(addBtn); ops.appendChild(upBtn); ops.appendChild(downBtn); ops.appendChild(delBtn);
+      headerCard.appendChild(ops);
+      box.appendChild(headerCard);
+
+      // Component switcher for current scene (preserves subtitle & duration!)
+      const curScene = scenes[activeSceneIdx];
+      const swSel = document.createElement('select');
+      swSel.setAttribute('aria-label', '切换本幕动效组件');
+      catalog.components.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = `#${c.id} [${c.cameraSlot}] ${c.name}`;
+        if (c.type === curScene.type) opt.selected = true;
+        swSel.appendChild(opt);
+      });
+      swSel.onchange = () => {
+        const nextComp = getComp(swSel.value);
+        const replacement = clone(nextComp.defaultData);
+        if (curScene.subtitle) replacement.subtitle = curScene.subtitle;
+        if (curScene.subtitleHighlight) replacement.subtitleHighlight = curScene.subtitleHighlight;
+        if (curScene.duration) replacement.duration = curScene.duration;
+        scenes[activeSceneIdx] = replacement;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+        setStatus(`第 ${activeSceneIdx + 1} 幕已切换为 #${nextComp.id} ${nextComp.name}（保留原字幕与时长）`);
+      };
+      box.appendChild(makeField(`第 ${activeSceneIdx + 1} 幕动效类型（原地换镜不丢字幕）`, swSel));
+
+      d = scenes[activeSceneIdx];
+    } else {
+      const comp = getComp(activeCompId);
+      d = compState[comp.id];
+    }
 
     if (d.type === 'hero-wall') {
       box.appendChild(makeField('左上角标', bindText(d, 'badge')));
@@ -984,9 +1100,10 @@
         syncTransparentUI();
       }
       importedProject = clone(proj);
+      activeSceneIdx = 0;
       mode = 'imported';
       updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
-      setStatus(`已成功导入 ${proj.scenes.length} 幕 scenes.json，可实时连播并导出整片 WebM`);
+      setStatus(`已成功导入 ${proj.scenes.length} 幕，点击右侧任意一幕可单独改字/换组件/调时长，或直接导出 MP4`);
       return proj;
     }
 
@@ -1126,6 +1243,12 @@
         }
       },
       getProjectJson: () => buildCurrentProject(),
+      selectScene: (idx) => {
+        if (!importedProject || !importedProject.scenes || !importedProject.scenes[idx]) return false;
+        activeSceneIdx = idx;
+        renderInspectorForm(); updateHeader(); seekToScene(idx);
+        return true;
+      },
       exportWebM: (name) => engine.exportWebM(name, setStatus),
       exportMP4: (name, opts) => engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, ...(opts || {}) }),
     };
