@@ -27,16 +27,22 @@
       <div class="lib-head">
         <div class="lib-title-row">
           <h1>动效组件</h1>
-          <span id="compCount" class="lib-count">20 / 20</span>
+          <span id="compCount" class="lib-count">36 / 36</span>
         </div>
         <div class="mode-switch">
           <button type="button" id="modeSingleBtn" class="mode-btn active">单组件编辑</button>
           <button type="button" id="modeReelBtn" class="mode-btn">5 幕整片连播</button>
         </div>
-        <input id="searchInput" type="search" placeholder="搜索编号或动效类型..." autocomplete="off" />
-        <select id="groupFilter" aria-label="按分类筛选">
-          <option value="">全部分类</option>
-        </select>
+        <div id="slotFilterBar" class="slot-pills" aria-label="按机位筛选"></div>
+        <input id="searchInput" type="search" placeholder="搜索编号、机位、世界观或关键词..." autocomplete="off" />
+        <div class="filter-row-2">
+          <select id="themeFilter" aria-label="按世界观筛选">
+            <option value="">全部 4 套世界观</option>
+          </select>
+          <select id="groupFilter" aria-label="按分类筛选">
+            <option value="">全部分类</option>
+          </select>
+        </div>
       </div>
       <div id="compList" class="comp-list"></div>
     </aside>
@@ -57,6 +63,7 @@
         <button type="button" id="replayBtn">↺ 重播</button>
         <input id="scrubber" type="range" min="0" max="1000" value="0" aria-label="播放进度" />
         <span id="clockTxt" class="clock">0.00s / 4.20s</span>
+        <button type="button" id="transparentBtn" title="开启透明背景（Alpha 通道）：预览显示棋盘格，导出透明 WebM / PNG 可直接拖进剪映叠原片">🏁 透明底：关</button>
         <button type="button" id="safeZoneBtn" title="预览 9:16 抖音/小红书安全区（导出时自动隐藏）">📐 安全区：关</button>
         <button type="button" id="sfxBtn">🔇 音效：关</button>
       </div>
@@ -73,8 +80,8 @@
           </select>
         </div>
         <div class="field">
-          <label>6 套精选皮肤</label>
-          <div id="skinPicker" class="skin-grid"></div>
+          <label>4 套视觉世界观 + 经典皮肤（一键换肤）</label>
+          <div id="skinPicker"></div>
         </div>
 
         <p class="sec-title" style="margin-top:4px">组件文案与参数（实时生效）</p>

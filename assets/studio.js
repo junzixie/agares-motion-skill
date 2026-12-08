@@ -1,4 +1,4 @@
-/* Warm Orange Motion Skill — Studio Interactive Controller (20-Component Motion Library) */
+/* Agares Motion Skill — Studio Interactive Controller (36-Component Motion Library) */
 (function (global) {
   'use strict';
 
@@ -9,7 +9,10 @@
   let mode = 'single'; // 'single' | 'reel' | 'imported'
   let activeCompId = '01';
   let activeAspect = '16:9';
-  let activeSkin = 'obsidian-dark';
+  let activeSkin = 'dark-cinema';
+  let activeSlot = '';
+  let activeThemeFilter = '';
+  let transparentBg = false;
   let compState = {};
   let importedProject = null;
 
@@ -37,16 +40,18 @@
         title: importedProject.title || 'agares_imported_scenes',
         aspectRatio: activeAspect,
         skin: activeSkin,
+        transparentBg,
         fps: 30,
         scenes: clone(importedProject.scenes),
       };
     }
     if (mode === 'reel') {
-      const reelIds = ['01', '16', '17', '18', '20'];
+      const reelIds = ['01', '22', '24', '25', '35'];
       return {
         title: 'Agares Skill 组件动效库_5幕整片样例',
         aspectRatio: activeAspect,
         skin: activeSkin,
+        transparentBg,
         fps: 30,
         scenes: reelIds.map((id) => clone(compState[id])),
       };
@@ -56,9 +61,16 @@
       title: `${comp.id}_${comp.type}`,
       aspectRatio: activeAspect,
       skin: activeSkin,
+      transparentBg,
       fps: 30,
       scenes: [clone(compState[comp.id])],
     };
+  }
+
+  function updateSpecPill() {
+    const arDim = activeAspect === '9:16' ? '1080×1920' : '1920×1080';
+    const alphaTag = transparentBg ? ' · 透明 Alpha' : '';
+    $('specPill').textContent = `${activeAspect} · ${arDim} · 30fps · ${engine.totalDuration.toFixed(1)}s${alphaTag}`;
   }
 
   function syncEngine(resetTime = false) {
@@ -69,8 +81,7 @@
       engine.curTime = prevT;
       engine.renderAt(prevT);
     }
-    const arDim = activeAspect === '9:16' ? '1080×1920' : '1920×1080';
-    $('specPill').textContent = `${activeAspect} · ${arDim} · 30fps · ${engine.totalDuration.toFixed(1)}s`;
+    updateSpecPill();
   }
 
   function updateHeader() {
@@ -82,17 +93,42 @@
     }
     if (mode === 'reel') {
       $('stageEyebrow').textContent = '整片多幕连播模式（5 幕串联）';
-      $('stageTitle').textContent = '#01 卡片墙 → #16 证据划重点 → #17 色卡转场 → #18 金句暴击 → #20 结尾引导';
+      $('stageTitle').textContent = '#01 卡片墙 → #22 桑基流 → #24 红框放大镜 → #25 VS 硬刚 → #35 核爆角标';
       return;
     }
     const comp = getComp(activeCompId);
-    $('stageEyebrow').textContent = `组件 #${comp.id} · ${comp.group}`;
+    $('stageEyebrow').textContent = `组件 #${comp.id} · ${comp.cameraSlot || 'C'} 机位 · ${comp.group}`;
     $('stageTitle').textContent = comp.title;
   }
 
   function updateModeButtons() {
     $('modeSingleBtn').classList.toggle('active', mode === 'single');
     $('modeReelBtn').classList.toggle('active', mode === 'reel' || mode === 'imported');
+  }
+
+  function renderSlotFilterBar() {
+    const bar = $('slotFilterBar');
+    if (!bar) return;
+    bar.innerHTML = '';
+    const opts = [
+      { id: '', label: '全部' },
+      { id: 'A', label: 'A 情绪' },
+      { id: 'B', label: 'B 实操' },
+      { id: 'C', label: 'C 架构' },
+      { id: 'D', label: 'D 插镜' },
+    ];
+    opts.forEach((op) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'slot-pill' + (activeSlot === op.id ? ' active' : '');
+      btn.textContent = op.label;
+      btn.onclick = () => {
+        activeSlot = op.id;
+        renderSlotFilterBar();
+        renderCompList();
+      };
+      bar.appendChild(btn);
+    });
   }
 
   function renderCompList() {
@@ -102,9 +138,11 @@
     listEl.innerHTML = '';
 
     const filtered = catalog.components.filter((c) => {
+      if (activeSlot && c.cameraSlot !== activeSlot) return false;
+      if (activeThemeFilter && !(c.recommendedThemes || []).includes(activeThemeFilter)) return false;
       if (grp && c.group !== grp) return false;
       if (!q) return true;
-      return `${c.id} ${c.title} ${c.group} ${c.desc} ${c.type}`.toLowerCase().includes(q);
+      return `${c.id} ${c.name || ''} ${c.title} ${c.group} ${c.desc} ${c.type} ${c.cameraSlot || ''} ${(c.recommendedThemes || []).join(' ')}`.toLowerCase().includes(q);
     });
     $('compCount').textContent = `${filtered.length} / ${catalog.components.length}`;
 
@@ -112,12 +150,16 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'comp-item' + (mode === 'single' && c.id === activeCompId ? ' active' : '');
+      const slot = c.cameraSlot || 'C';
       btn.innerHTML = `
         <div class="comp-top">
-          <span class="comp-id">#${c.id}</span>
+          <div class="comp-badges">
+            <span class="comp-id">#${c.id}</span>
+            <span class="slot-tag slot-${slot}">${slot} 机位</span>
+          </div>
           <span class="comp-group">${c.group}</span>
         </div>
-        <div class="comp-name">${c.title}</div>
+        <div class="comp-name">${c.name || c.title}</div>
         <div class="comp-desc">${c.desc}</div>
       `;
       btn.onclick = () => {
@@ -131,7 +173,7 @@
         updateHeader();
         syncEngine(true);
         engine.playing = true;
-        setStatus(`已切换至组件 #${c.id} · ${c.title}`);
+        setStatus(`已切换至组件 #${c.id} · ${c.name || c.title}`);
       };
       listEl.appendChild(btn);
     });
@@ -140,19 +182,37 @@
   function renderSkinPicker() {
     const wrap = $('skinPicker');
     wrap.innerHTML = '';
-    catalog.skins.forEach((sk) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'skin-chip' + (sk.id === activeSkin ? ' active' : '');
-      btn.innerHTML = `<span class="swatch" style="background:${sk.swatch}"></span><span>${sk.name}</span>`;
-      btn.onclick = () => {
-        activeSkin = sk.id;
-        renderSkinPicker();
-        engine.setSkin(sk.id);
-        setStatus(`已切换皮肤：${sk.name}`);
-      };
-      wrap.appendChild(btn);
-    });
+
+    const renderGroup = (title, items) => {
+      if (!items.length) return;
+      const lbl = document.createElement('div');
+      lbl.className = 'skin-section-label';
+      lbl.textContent = title;
+      wrap.appendChild(lbl);
+
+      const grid = document.createElement('div');
+      grid.className = 'skin-grid';
+      items.forEach((sk) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'skin-chip' + (sk.id === activeSkin ? ' active' : '');
+        const sw2 = sk.swatch2 ? `<span class="swatch" style="background:${sk.swatch2}"></span>` : '';
+        btn.innerHTML = `<span class="swatch-pair"><span class="swatch" style="background:${sk.swatch}"></span>${sw2}</span><span>${sk.name}</span>`;
+        btn.onclick = () => {
+          activeSkin = sk.id;
+          renderSkinPicker();
+          engine.setSkin(sk.id);
+          setStatus(`已切换视觉世界观：${sk.name}`);
+        };
+        grid.appendChild(btn);
+      });
+      wrap.appendChild(grid);
+    };
+
+    const worldviews = catalog.skins.filter((s) => s.worldview);
+    const classics = catalog.skins.filter((s) => !s.worldview);
+    renderGroup('4 套视觉世界观（全库一键切换）', worldviews);
+    renderGroup('兼容经典皮肤', classics);
   }
 
   function makeField(label, inputEl) {
@@ -421,12 +481,215 @@
       box.appendChild(r1);
       box.appendChild(makeField('资料亮点清单（最多 3 条）', bindLinesArray(d, 'perks', 3)));
       box.appendChild(makeField('底部开源/获取地址', bindText(d, 'repoUrl')));
+    } else if (d.type === 'pixel-quest-bar') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('主标题', bindText(d, 'heading')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('已通关序号（0~3）', bindNumber(d, 'activeStage', 0, 3, 1)));
+      r1.appendChild(makeField('右上角总 XP', bindText(d, 'totalXp')));
+      box.appendChild(r1);
+      box.appendChild(makeField('通关徽章文案', bindText(d, 'clearBadge')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.stages || []).forEach((st, idx) => {
+        const card = document.createElement('div'); card.className = 'list-row-inline';
+        const lIn = document.createElement('input'); lIn.type = 'text'; lIn.value = st.label || ''; lIn.placeholder = `关卡 ${idx + 1}`;
+        lIn.oninput = () => { st.label = lIn.value; syncEngine(false); };
+        const xIn = document.createElement('input'); xIn.type = 'text'; xIn.style.width = '104px'; xIn.value = st.xp || '';
+        xIn.oninput = () => { st.xp = xIn.value; syncEngine(false); };
+        card.appendChild(lIn); card.appendChild(xIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('4 关节点', editor));
+    } else if (d.type === 'flow-sankey') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('流向总标题', bindText(d, 'heading')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('左侧源头标签', bindText(d, 'sourceLabel')));
+      r1.appendChild(makeField('源头数值', bindText(d, 'sourceValue')));
+      box.appendChild(r1);
+      box.appendChild(makeField('中央调度枢纽名', bindText(d, 'hubLabel')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.targets || []).forEach((tg) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const lIn = document.createElement('input'); lIn.type = 'text'; lIn.value = tg.label || '';
+        lIn.oninput = () => { tg.label = lIn.value; syncEngine(false); };
+        const row2 = document.createElement('div'); row2.className = 'list-row-inline';
+        const vIn = document.createElement('input'); vIn.type = 'text'; vIn.value = tg.value || '';
+        vIn.oninput = () => { tg.value = vIn.value; syncEngine(false); };
+        const pIn = document.createElement('input'); pIn.type = 'number'; pIn.style.width = '76px'; pIn.min = 1; pIn.max = 100; pIn.value = tg.pct || 0;
+        pIn.oninput = () => { tg.pct = Number(pIn.value); syncEngine(false); };
+        row2.appendChild(vIn); row2.appendChild(pIn);
+        card.appendChild(lIn); card.appendChild(row2);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('3 条分流终点（数值 / 占比%）', editor));
+    } else if (d.type === 'rank-race-bars') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('排行榜总标题', bindText(d, 'heading')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.entries || []).forEach((ent) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const nIn = document.createElement('input'); nIn.type = 'text'; nIn.value = ent.name || '';
+        nIn.oninput = () => { ent.name = nIn.value; syncEngine(false); };
+        const row2 = document.createElement('div'); row2.className = 'list-row-inline';
+        const sIn = document.createElement('input'); sIn.type = 'number'; sIn.value = ent.score || 0;
+        sIn.oninput = () => { ent.score = Number(sIn.value); syncEngine(false); };
+        const dIn = document.createElement('input'); dIn.type = 'text'; dIn.style.width = '88px'; dIn.value = ent.delta || '';
+        dIn.oninput = () => { ent.delta = dIn.value; syncEngine(false); };
+        row2.appendChild(sIn); row2.appendChild(dIn);
+        card.appendChild(nIn); card.appendChild(row2);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('5 条赛跑数据（分值 / 增幅）', editor));
+    } else if (d.type === 'red-box-magnifier') {
+      box.appendChild(makeField('顶部来源路径', bindText(d, 'sourceUrl')));
+      box.appendChild(makeField('界面主标题', bindText(d, 'docTitle')));
+      box.appendChild(makeField('代码 / 原文行（最多 4 行）', bindLinesArray(d, 'snippetLines', 4)));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('红框锁定行（0~3）', bindNumber(d, 'focusLineIndex', 0, 3, 1)));
+      r1.appendChild(makeField('放大镜角标', bindText(d, 'lensTag')));
+      box.appendChild(r1);
+      box.appendChild(makeField('放大镜重点说明', bindText(d, 'lensNote')));
+    } else if (d.type === 'vs-clash-cards') {
+      box.appendChild(makeField('顶部对决总标题', bindText(d, 'heading')));
+      box.appendChild(makeField('左卡角标', bindText(d, 'leftBadge')));
+      box.appendChild(makeField('左卡标题', bindText(d, 'leftTitle')));
+      box.appendChild(makeField('左卡痛点（每行 1 条，最多 3 条）', bindLinesArray(d, 'leftPoints', 3)));
+      box.appendChild(makeField('左卡红裁决条', bindText(d, 'leftVerdict')));
+      box.appendChild(makeField('右卡角标', bindText(d, 'rightBadge')));
+      box.appendChild(makeField('右卡标题', bindText(d, 'rightTitle')));
+      box.appendChild(makeField('右卡优势（每行 1 条，最多 3 条）', bindLinesArray(d, 'rightPoints', 3)));
+      box.appendChild(makeField('右卡绿裁决条', bindText(d, 'rightVerdict')));
+    } else if (d.type === 'error-crash-popup') {
+      box.appendChild(makeField('错误码', bindText(d, 'errorCode')));
+      box.appendChild(makeField('报错弹窗标题', bindText(d, 'popupTitle')));
+      box.appendChild(makeField('翻车详情说明', bindText(d, 'errorDetail')));
+      box.appendChild(makeField('日志输出行（最多 3 行）', bindLinesArray(d, 'stackLines', 3)));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('底部修复提示', bindText(d, 'fixHint')));
+      r1.appendChild(makeField('修复按钮文字', bindText(d, 'actionLabel')));
+      box.appendChild(r1);
+    } else if (d.type === 'audit-stamp-card') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('单号编号', bindText(d, 'docNo')));
+      r1.appendChild(makeField('朱红印章文字', bindText(d, 'sealText')));
+      box.appendChild(r1);
+      box.appendChild(makeField('核验单主标题', bindText(d, 'heading')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.checks || []).forEach((ck) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const lIn = document.createElement('input'); lIn.type = 'text'; lIn.value = ck.label || '';
+        lIn.oninput = () => { ck.label = lIn.value; syncEngine(false); };
+        const nIn = document.createElement('input'); nIn.type = 'text'; nIn.value = ck.note || '';
+        nIn.oninput = () => { ck.note = nIn.value; syncEngine(false); };
+        card.appendChild(lIn); card.appendChild(nIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('4 项打勾检查条目', editor));
+      box.appendChild(makeField('底部落款', bindText(d, 'footerNote')));
+    } else if (d.type === 'perspective-triptych-pro') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('主视觉总标题', bindText(d, 'heading')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.screens || []).forEach((sc, idx) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const r1 = document.createElement('div'); r1.className = 'list-row-inline';
+        const bIn = document.createElement('input'); bIn.type = 'text'; bIn.style.width = '112px'; bIn.value = sc.badge || '';
+        bIn.oninput = () => { sc.badge = bIn.value; syncEngine(false); };
+        const mIn = document.createElement('input'); mIn.type = 'text'; mIn.value = sc.metric || '';
+        mIn.oninput = () => { sc.metric = mIn.value; syncEngine(false); };
+        r1.appendChild(bIn); r1.appendChild(mIn);
+        const tIn = document.createElement('input'); tIn.type = 'text'; tIn.value = sc.title || ''; tIn.placeholder = `屏幕 ${idx + 1} 标题`;
+        tIn.oninput = () => { sc.title = tIn.value; syncEngine(false); };
+        const dIn = document.createElement('input'); dIn.type = 'text'; dIn.value = sc.desc || '';
+        dIn.oninput = () => { sc.desc = dIn.value; syncEngine(false); };
+        card.appendChild(r1); card.appendChild(tIn); card.appendChild(dIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('三联屏内容（左 / 中 / 右）', editor));
+    } else if (d.type === 'receipt-verdict') {
+      box.appendChild(makeField('小票抬头名', bindText(d, 'storeName')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.items || []).forEach((it) => {
+        const card = document.createElement('div'); card.className = 'list-row-inline';
+        const nIn = document.createElement('input'); nIn.type = 'text'; nIn.value = it.name || '';
+        nIn.oninput = () => { it.name = nIn.value; syncEngine(false); };
+        const pIn = document.createElement('input'); pIn.type = 'text'; pIn.style.width = '96px'; pIn.value = it.price || '';
+        pIn.oninput = () => { it.price = pIn.value; syncEngine(false); };
+        card.appendChild(nIn); card.appendChild(pIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('小票账单明细', editor));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('旧总计标签', bindText(d, 'totalLabel')));
+      r1.appendChild(makeField('旧总计金额', bindText(d, 'totalValue')));
+      box.appendChild(r1);
+      const r2 = document.createElement('div'); r2.className = 'grid-2';
+      r2.appendChild(makeField('右侧巨字结论', bindText(d, 'verdictTitle')));
+      r2.appendChild(makeField('结论角标', bindText(d, 'verdictTag')));
+      box.appendChild(r2);
+      box.appendChild(makeField('结论说明', bindText(d, 'verdictSub')));
+    } else if (d.type === 'price-curve-tiers') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('主标题', bindText(d, 'heading')));
+      box.appendChild(makeField('高亮档位序号（0~3）', bindNumber(d, 'highlightTier', 0, 3, 1)));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.tiers || []).forEach((tr) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const r1 = document.createElement('div'); r1.className = 'list-row-inline';
+        const lIn = document.createElement('input'); lIn.type = 'text'; lIn.value = tr.label || '';
+        lIn.oninput = () => { tr.label = lIn.value; syncEngine(false); };
+        const pIn = document.createElement('input'); pIn.type = 'text'; pIn.style.width = '86px'; pIn.value = tr.price || '';
+        pIn.oninput = () => { tr.price = pIn.value; syncEngine(false); };
+        r1.appendChild(lIn); r1.appendChild(pIn);
+        const nIn = document.createElement('input'); nIn.type = 'text'; nIn.value = tr.note || '';
+        nIn.oninput = () => { tr.note = nIn.value; syncEngine(false); };
+        card.appendChild(r1); card.appendChild(nIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('4 档曲线节点', editor));
+    } else if (d.type === 'revenue-wheels') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('前缀符号', bindText(d, 'prefix')));
+      r1.appendChild(makeField('滚轮目标数字', bindNumber(d, 'targetNumber', 0, 9999999, 1)));
+      box.appendChild(r1);
+      const r2 = document.createElement('div'); r2.className = 'grid-2';
+      r2.appendChild(makeField('右侧单位胶囊', bindText(d, 'unit')));
+      r2.appendChild(makeField('底部说明', bindText(d, 'caption')));
+      box.appendChild(r2);
+    } else if (d.type === 'breaking-ticker-banner') {
+      box.appendChild(makeField('左上角 LIVE 标签', bindText(d, 'liveTag')));
+      box.appendChild(makeField('快讯主标题', bindText(d, 'headline')));
+      box.appendChild(makeField('底部滚动副标', bindText(d, 'subTicker')));
+    } else if (d.type === 'tag-cloud-question') {
+      box.appendChild(makeField('外围痛点标签（最多 8 个）', bindLinesArray(d, 'tags', 8)));
+      box.appendChild(makeField('中央悬念主提问', bindText(d, 'questionTitle')));
+      box.appendChild(makeField('提问副标题', bindText(d, 'questionSub')));
+    } else if (d.type === 'skill-badge-pipeline') {
+      box.appendChild(makeField('顶部品牌标识', bindText(d, 'brandName')));
+      box.appendChild(makeField('名牌大标题', bindText(d, 'skillTitle')));
+      box.appendChild(makeField('6 枚工序胶囊（每行 1 个）', bindLinesArray(d, 'steps', 6)));
+    } else if (d.type === 'kpi-flash-badge') {
+      box.appendChild(makeField('左上角标', bindText(d, 'kicker')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('核心数值', bindText(d, 'valueText')));
+      r1.appendChild(makeField('数值说明', bindText(d, 'label')));
+      box.appendChild(r1);
+      box.appendChild(makeField('底部高亮增幅条', bindText(d, 'deltaTag')));
+    } else if (d.type === 'verdict-strike-slam') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('误区角标', bindText(d, 'mythLabel')));
+      r1.appendChild(makeField('反杀角标', bindText(d, 'truthBadge')));
+      box.appendChild(r1);
+      box.appendChild(makeField('被划掉的旧误区', bindText(d, 'mythText')));
+      box.appendChild(makeField('高饱和反杀真结论', bindText(d, 'truthText')));
     }
 
     box.appendChild(makeField('底部短字幕（去标点，空格断句）', bindText(d, 'subtitle')));
     const rSub = document.createElement('div'); rSub.className = 'grid-2';
     rSub.appendChild(makeField('字幕黄字高亮词', bindText(d, 'subtitleHighlight')));
-    rSub.appendChild(makeField('镜头时长（秒）', bindNumber(d, 'duration', 1.8, 10, 0.2)));
+    rSub.appendChild(makeField('镜头时长（秒）', bindNumber(d, 'duration', 0.8, 12, 0.1)));
     box.appendChild(rSub);
   }
 
@@ -451,21 +714,41 @@
       const o = document.createElement('option'); o.value = g; o.textContent = g;
       $('groupFilter').appendChild(o);
     });
+    if ($('themeFilter') && Array.isArray(catalog.themes)) {
+      catalog.themes.forEach((th) => {
+        const o = document.createElement('option'); o.value = th.id; o.textContent = th.name;
+        $('themeFilter').appendChild(o);
+      });
+    }
 
     const params = new URLSearchParams(location.search);
     if (params.get('id') && compState[params.get('id')]) activeCompId = params.get('id');
     if (params.get('ar') === '9:16' || params.get('ar') === '16:9') activeAspect = params.get('ar');
     if (params.get('skin') && catalog.skins.some((s) => s.id === params.get('skin'))) activeSkin = params.get('skin');
-    else activeSkin = getComp(activeCompId).defaultSkin || 'obsidian-dark';
+    else activeSkin = getComp(activeCompId).defaultSkin || 'dark-cinema';
+    if (params.get('transparent') === '1' || params.get('transparent') === 'true') transparentBg = true;
 
     $('arSelect').value = activeAspect;
 
     engine = new MotionStageEngine($('stage'));
+    const transparentBtn = $('transparentBtn');
+    const syncTransparentUI = () => {
+      engine.setTransparentBg(transparentBg);
+      $('stage').classList.toggle('is-transparent', transparentBg);
+      if (transparentBtn) {
+        transparentBtn.textContent = transparentBg ? '🏁 透明底：开' : '🏁 透明底：关';
+        transparentBtn.classList.toggle('is-on', transparentBg);
+      }
+      updateSpecPill();
+    };
+
+    renderSlotFilterBar();
     renderCompList();
     renderSkinPicker();
     renderInspectorForm();
     updateHeader();
     syncEngine(true);
+    syncTransparentUI();
 
     engine.startLoop((cur, total) => {
       $('scrubber').value = Math.round((cur / total) * 1000);
@@ -474,6 +757,12 @@
 
     $('searchInput').oninput = renderCompList;
     $('groupFilter').onchange = renderCompList;
+    if ($('themeFilter')) {
+      $('themeFilter').onchange = (e) => {
+        activeThemeFilter = e.target.value;
+        renderCompList();
+      };
+    }
 
     $('modeSingleBtn').onclick = () => {
       mode = 'single'; updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
@@ -487,6 +776,15 @@
     $('playBtn').onclick = () => { engine.playing = !engine.playing; $('playBtn').textContent = engine.playing ? '⏸ 暂停' : '▶ 播放'; };
     $('replayBtn').onclick = () => { engine.curTime = 0; engine.lastCueKey = ''; engine.playing = true; $('playBtn').textContent = '⏸ 暂停'; };
     $('sfxBtn').onclick = () => { engine.sfxEnabled = !engine.sfxEnabled; $('sfxBtn').textContent = engine.sfxEnabled ? '🔊 音效：开' : '🔇 音效：关'; };
+    if (transparentBtn) {
+      transparentBtn.onclick = () => {
+        transparentBg = !transparentBg;
+        syncTransparentUI();
+        setStatus(transparentBg
+          ? '已开启 Alpha 透明背景（预览棋盘格；导出 WebM / PNG 可直接拖进剪映叠原片）'
+          : '已关闭透明背景，恢复世界观画布底色');
+      };
+    }
     const safeZoneBtn = $('safeZoneBtn');
     if (safeZoneBtn) {
       safeZoneBtn.onclick = () => {
@@ -518,6 +816,10 @@
         activeSkin = proj.skin;
         renderSkinPicker();
       }
+      if (typeof proj.transparentBg === 'boolean') {
+        transparentBg = proj.transparentBg;
+        syncTransparentUI();
+      }
       importedProject = clone(proj);
       mode = 'imported';
       updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
@@ -544,11 +846,12 @@
     if (modal) modal.onclick = (e) => { if (e.target === modal) closeModal(); };
     if ($('fillDemoJsonBtn')) {
       $('fillDemoJsonBtn').onclick = () => {
-        const sampleIds = ['01', '16', '17', '18', '20'];
+        const sampleIds = ['01', '22', '24', '25', '35'];
         const sample = {
           title: 'Agares_5幕导入示例',
           aspectRatio: activeAspect,
           skin: activeSkin,
+          transparentBg,
           fps: 30,
           scenes: sampleIds.map((id) => clone(compState[id])),
         };
@@ -585,7 +888,8 @@
     const exportPngBtn = $('exportPngBtn');
     if (exportPngBtn) {
       exportPngBtn.onclick = () => {
-        const name = mode === 'single' ? `agares_${activeCompId}_${getComp(activeCompId).type}` : 'agares_frame';
+        const baseName = mode === 'single' ? `agares_${activeCompId}_${getComp(activeCompId).type}` : 'agares_frame';
+        const name = transparentBg ? `${baseName}_alpha` : baseName;
         const prevExp = engine._isExporting;
         engine._isExporting = true;
         engine.renderAt(engine.curTime);
@@ -596,7 +900,9 @@
         a.href = dataUrl;
         a.download = `${name}.png`;
         a.click();
-        setStatus(`已保存当前帧高清 PNG：${name}.png（可直接做封面或图文卡，已自动隐藏红线）`);
+        setStatus(transparentBg
+          ? `已保存透明通道 PNG：${name}.png（含 Alpha 透明背景，可直接做贴片）`
+          : `已保存当前帧高清 PNG：${name}.png（可直接做封面或图文卡，已自动隐藏红线）`);
       };
     }
 
@@ -604,8 +910,8 @@
     $('copyAiBtn').onclick = () => {
       const comp = getComp(activeCompId);
       copyText(
-        `请使用 Agares Skill 组件动效库的 #${comp.id}（${comp.title}，type="${comp.type}"），画幅 ${activeAspect}，皮肤 ${activeSkin}，把文案改成我的主题并输出标准 scenes.json。`,
-        '已复制给豆包 / WorkBuddy / Codex 的调用指令'
+        `请使用 Agares Skill 组件动效库的 #${comp.id}（${comp.name || comp.title}，type="${comp.type}"，${comp.cameraSlot} 机位），画幅 ${activeAspect}，世界观 ${activeSkin}${transparentBg ? '，开启 transparentBg: true' : ''}，把文案改成我的主题并输出标准 scenes.json。`,
+        '已复制给豆包 / Codex / Claude / Antigravity 的调用指令'
       );
     };
 
@@ -614,8 +920,21 @@
       selectComponent: (id) => {
         if (!compState[id]) return false;
         mode = 'single'; activeCompId = id;
-        updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
+        activeSkin = getComp(id).defaultSkin || activeSkin;
+        updateModeButtons(); renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(true);
         return true;
+      },
+      setSkin: (skinId) => {
+        if (!catalog.skins.some((s) => s.id === skinId)) return false;
+        activeSkin = skinId;
+        renderSkinPicker();
+        engine.setSkin(skinId);
+        return true;
+      },
+      setTransparentBg: (on) => {
+        transparentBg = !!on;
+        syncTransparentUI();
+        return transparentBg;
       },
       updateInputs: (patch) => { Object.assign(compState[activeCompId], patch || {}); renderInspectorForm(); syncEngine(true); },
       importScenesJson,

@@ -1,25 +1,40 @@
-# 快速上手提示词模板（零代码直接复制）
+# 快速上手提示词模板（小白零代码直接复制）
 
-> 不管你用的是 **豆包 / DeepSeek / ChatGPT** 还是 **Claude Code / Codex / Cursor**，直接复制下面任意一段提示词，把【你的口播稿】替换进去，拿到 AI 输出的 `scenes.json` 后，打开 `studio.html` → 点击 **「导入 scenes.json」** 粘贴即可自动多幕连播并导出无水印 WebM！
+> 不管你用的是 **Antigravity / Codex / Claude Code**，还是网页版 **豆包 / DeepSeek / ChatGPT**，直接复制下面任意一段提示词即可生成可导入 `studio.html` 的标准 `scenes.json`；开启 **「🏁 透明底：开」** 还能直接导出带 Alpha 透明通道的 `*_alpha.webm` 拖进剪映叠加实拍原片！
 
 ---
 
-## 模板 1：整段口播稿自动配 5 幕大片动效（最常用）
+## 模板 1：一句话复制给 Codex / Claude Code / Antigravity（推荐）
 
 ```text
-你现在是短视频动效分镜导演。请从 Agares Motion Skill 的 20 款组件中，为下面这段口播稿挑选 5 个不重复的组件，输出标准 JSON（可直接导入 studio.html）。
+请安装并使用 GitHub 上的 Skill：junzixie/agares-motion-skill
+读取它的 SKILL.md 和 catalog.json，按 A/B/C/D 四机位规则，帮我把下面选题/口播稿配成 5 幕 scenes.json：
+- 画幅：9:16（如需横屏改 16:9）
+- 世界观：从 dark-cinema / warm-editorial / swiss-white / cyber-terminal 选 1 套统一全片
+- 必须包含至少 1 个 D 机位（0.8~2.0s）短插镜，相邻两幕禁止同 type，去掉字幕标点用空格断句。
 
-可选组件 type：
-- 开场吸睛：hero-wall / hero-triptych / grid-matrix
-- 数据与成本：kinetic-counter / cost-formula / bar-race / ring-gauge / timeline-roadmap
-- 对比与暴论：duel-split / chat-duel / quote-impact
-- 实操与证据：terminal-hud / node-flow / layer-stack / hud-callout / evidence-highlight
-- 转场与收尾：chapter-slam / color-wipe / stamp-checklist / cta-outro
+【我的选题/口播稿】：
+（在这里写你的选题或口播稿）
+```
+
+---
+
+## 模板 2：给网页版 AI（豆包 / DeepSeek / ChatGPT）自动配 5 幕大片
+
+```text
+你现在是短视频动效分镜导演。请从 Agares Motion Skill 的 36 款组件中，为下面口播稿挑选 5 个不重复的组件，输出标准 JSON（可直接粘贴进 studio.html 的「导入 scenes.json」）。
+
+按 A/B/C/D 四机位挑选：
+- A 机位（情绪/观点）：hero-wall / chapter-slam / kinetic-counter / hero-triptych / perspective-triptych-pro / tag-cloud-question / quote-impact / cta-outro
+- B 机位（实操/证据）：terminal-hud / hud-callout / evidence-highlight / red-box-magnifier / error-crash-popup / audit-stamp-card / receipt-verdict
+- C 机位（架构/对比）：grid-matrix / cost-formula / duel-split / stamp-checklist / bar-race / node-flow / chat-duel / ring-gauge / layer-stack / timeline-roadmap / pixel-quest-bar / flow-sankey / rank-race-bars / vs-clash-cards / price-curve-tiers
+- D 机位（0.8-2s 特写插镜）：color-wipe / revenue-wheels / breaking-ticker-banner / skill-badge-pipeline / kpi-flash-badge / verdict-strike-slam
 
 要求：
-1. 画幅设为 "9:16"（如需横屏改 "16:9"），皮肤从 obsidian-dark / apple-light / acid-kinetic / gold-keynote / warm-paper / tech-hud 选 1 个。
-2. 相邻两幕不能使用同一个 type；每幕 subtitle 去掉标点用空格断句，给出 2~5 字的 subtitleHighlight。
-3. 只输出纯 JSON，顶层结构为 {"title":"...","aspectRatio":"9:16","skin":"obsidian-dark","fps":30,"scenes":[...]}。
+1. 顶层结构：{"title":"...","aspectRatio":"9:16","skin":"dark-cinema","transparentBg":false,"fps":30,"scenes":[...]}
+2. 世界观从 dark-cinema / warm-editorial / swiss-white / cyber-terminal 选 1 个。
+3. 相邻两幕不能同 type；D 机位镜头 duration 设为 1.6~2.0；每幕给出 subtitle（无标点空格断句）和 subtitleHighlight（2~5字）。
+4. 只输出纯 JSON，不要任何解释文字。
 
 【我的口播稿】：
 （在这里粘贴你的口播稿）
@@ -27,26 +42,16 @@
 
 ---
 
-## 模板 2：AI 日报 / 科技测评 4 幕防翻车结构
+## 模板 3：透明通道（Alpha）叠加剪映专用短插镜包（3 幕）
 
 ```text
-请用 Agares Motion Skill 帮我把下面这条 AI 资讯拆成 4 幕 scenes.json：
-- 第 1 幕用 evidence-highlight（突出官方原话与信源地址）
-- 第 2 幕用 color-wipe（1.8 秒高饱和转场切入观点）
-- 第 3 幕用 quote-impact 或 duel-split（点出核心反差/观点）
-- 第 4 幕用 cta-outro（结尾引导领取资料）
-画幅 9:16，皮肤 obsidian-dark，只输出合法 JSON。
+请用 Agares Motion Skill 生成 3 幕专门叠在口播原片上方的「透明通道插镜」scenes.json：
+- 顶层设置 "transparentBg": true，画幅 "9:16"，世界观 "cyber-terminal"（或 "dark-cinema"）
+- 第 1 幕：kpi-flash-badge（1.6s，突出核心提效倍数或数据）
+- 第 2 幕：breaking-ticker-banner（1.8s，突出突发提醒或关键转折）
+- 第 3 幕：verdict-strike-slam（2.0s，划掉常见误区并砸出反杀结论）
+只输出合法纯 JSON，导入 studio.html 后可直接导出 *_alpha.webm 拖进剪映画中画。
 
-【资讯原文】：
-（在这里粘贴资讯或公告原文）
-```
-
----
-
-## 模板 3：Coding Agent（Claude Code / Codex / Cursor）直接安装并调用
-
-```text
-请在 GitHub 搜索并安装这个 Skill：junzixie/agares-motion-skill
-安装完成后，读取它的 catalog.json 和 SKILL.md，帮我把下面选题配成 5 幕 scenes.json，要求 16:9 横屏、相邻不重复、去 AI 味：
-选题：（写你的选题）
+【主题关键词】：
+（在这里写你的视频主题）
 ```

@@ -2,6 +2,7 @@
 :root {
   --bg: #0a0c10;
   --panel: #11141c;
+  --surface: #141824;
   --panel-elev: #171b26;
   --border: rgba(255, 255, 255, 0.09);
   --border-strong: rgba(255, 255, 255, 0.18);
@@ -178,6 +179,52 @@ html, body {
   color: var(--accent);
 }
 
+.slot-pills {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.slot-pill {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  padding: 5px 2px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+}
+.slot-pill:hover { color: var(--ink); border-color: var(--border-strong); }
+.slot-pill.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.filter-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.comp-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.slot-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+}
+.slot-tag.slot-A { color: #fbbf24; background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); }
+.slot-tag.slot-B { color: #38bdf8; background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.35); }
+.slot-tag.slot-C { color: #a78bfa; background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); }
+.slot-tag.slot-D { color: #34d399; background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.35); }
+
 input[type="search"], input[type="text"], input[type="number"], select, textarea {
   width: 100%;
   background: var(--bg);
@@ -310,6 +357,16 @@ canvas#stage {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border-strong);
   background: #000;
 }
+canvas#stage.is-transparent {
+  background-color: #181d27;
+  background-image:
+    linear-gradient(45deg, #242b38 25%, transparent 25%),
+    linear-gradient(-45deg, #242b38 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #242b38 75%),
+    linear-gradient(-45deg, transparent 75%, #242b38 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
 
 .transport {
   padding: 10px 20px;
@@ -384,10 +441,22 @@ canvas#stage {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.skin-section-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 4px 0 4px;
+  font-weight: 700;
+}
 .skin-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+.swatch-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 .skin-chip {
   display: flex;

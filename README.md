@@ -1,6 +1,6 @@
 # Agares Skill 组件动效库（`agares-motion-skill`）
 
-**20 款高视觉密度在线可视化动效组件 + AI Agent Skill** —— 纯静态、零服务器成本，打开网页即可预览、改字换数、粘贴 `scenes.json` 批量连播、开启 `9:16` 竖屏防遮挡红线并一键导出无水印视频，也可直接装进 Codex / WorkBuddy / Claude Code 让 AI 自动挑组件拼片。
+**36 款高视觉密度 Canvas2D 动效组件 + 4 套视觉世界观 + Alpha 透明通道直出 + AI Agent Skill** —— 纯静态零服务器成本，打开网页即可按 **A/B/C/D 机位** 与 **4 套视觉世界观** 预览、改字换数、粘贴 `scenes.json` 批量连播、开启 **透明背景（Alpha 通道）** 导出直接拖进剪映叠加实拍原片，或装进 **Codex / Claude Code / Antigravity** 一句话自动配片。
 
 - **在线组件展厅**：https://junzixie.github.io/agares-motion-skill/
 - **在线 Studio 编辑器**：https://junzixie.github.io/agares-motion-skill/studio.html
@@ -8,38 +8,90 @@
 - **Skill 入口文档**：[SKILL.md](SKILL.md)
 - **零门槛提示词模板**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
 
-## 包含 20 款大片级动效组件（`#01`～`#20`）
+---
 
-| 编号 | 分类 | 组件名称 |
-|---|---|---|
-| `#01` | 缩略图墙与开场爆发 | 斜向缩略图墙 + 巨字爆发 + 悬浮增长曲线 |
-| `#02` | 章节落版与转场 | 黑栏推进 + 巨型章节号落下 + 白页标题揭示 |
-| `#03` | 缩略图墙与开场爆发 | 3×3 工具矩阵卡片墙 + 焦点放大高亮 |
-| `#04` | 滚数与数据图表 | 蓝白斜体巨型数字冲刺 + 荧光黄签砸落 |
-| `#05` | 滚数与数据图表 | 极客白板成本算账 + 红线划旧 + 紫标底价 |
-| `#06` | 对比与决策 | 对角斜切双色舞台 + VS 徽章红绿对决 |
-| `#07` | 实操与代码演示 | 极客终端逐行实跑 + 绿色 PASS 印章 |
-| `#08` | 对比与决策 | 流程卡逐项打勾 + 红色印章弹性砸落 |
-| `#09` | 滚数与数据图表 | 立体渐变柱状图冲顶 + 冠军光柱标注 |
-| `#10` | 缩略图墙与开场爆发 | 3D 透视三联屏展示 + 主视觉焦点居中 |
-| `#11` | 实操与代码演示 | 暗切亮 4 节点架构流 + 动态箭头串联 |
-| `#12` | 对比与决策 | 双屏真聊天框对比（普通问法 vs 套 Skill） |
-| `#13` | 滚数与数据图表 | 环形仪表盘评分爆表 + 三维进度条体检 |
-| `#14` | 章节落版与转场 | 3D 等轴测四层结构堆叠 + L3 金签聚焦 |
-| `#15` | 实操与代码演示 | 全屏界面推镜 + 青色 HUD 指示线标注 |
-| `#16` | 实操与代码演示 | 网页/公告证据荧光笔划重点 + 信源印章 |
-| `#17` | 章节落版与转场 | 高饱和色卡斜扫转场 + 巨字重拍 |
-| `#18` | 对比与决策 | 大字金句弹性暴击 + 关键词反白高亮 |
-| `#19` | 滚数与数据图表 | 4 阶段时间轴 / 演进路线图 |
-| `#20` | 章节落版与转场 | 结尾资料领取 / 行动引导卡 |
+## 一、4 套视觉世界观（全库 36 款一键切换）
 
-## 两种使用方式
+| 世界观 ID | 名称 | 视觉特征 | 适用场景 |
+|---|---|---|---|
+| `dark-cinema` | 暗夜影院 | 深黑底 + 黑金 `#F5B83D` / 冰蓝 `#38BDF8` | 深度科技拆解、发布会级开场、高客单测评 |
+| `warm-editorial` | 暖纸编辑部 | 暖纸米底 `#F4EDE1` + 朱红 `#C8402F` + 炭墨 | 观点暴论、账单/核验单、杂志感知识口播 |
+| `swiss-white` | 瑞士白画廊 | 纯白 `#FFFFFF` + 1px 细线 + 荧光黄 `#E9FF26` | 公告举证、白板算账、极简现代工具横评 |
+| `cyber-terminal` | 极客终端 | 深炭底 `#0A0E14` + 荧光青 `#00F0FF` + 绿标 | 代码实操、终端验收、报错排雷、极客教程 |
 
-1. **零代码网页用法（普通人直接用）**：打开在线展厅 → 点击任意卡片播放预览 → 点「去 Studio 编辑」修改文案/数字/皮肤与 `16:9` / `9:16` 画幅（可开「安全区红线」避开抖音/小红书遮挡） → 一键导出无水印 WebM 视频或高清 PNG 静帧。
-2. **AI 自动配片 + 批量导入用法（Codex / Claude Code / 豆包 / DeepSeek）**：
-   - Agent 用户直接发：`请在 GitHub 搜索并安装这个 Skill：junzixie/agares-motion-skill`
-   - 普通用户可直接复制 [QUICK_PROMPTS.md](QUICK_PROMPTS.md) 里的提示词，把口播稿丢给 AI 生成 `scenes.json`，再在 `studio.html` 点 **「导入 scenes.json」** 粘贴即可多幕连播并一键导出整片。
+> 同时向后兼容原有 6 套经典皮肤（`obsidian-dark`、`apple-light`、`acid-kinetic`、`gold-keynote`、`warm-paper`、`tech-hud`），历史 `scenes.json` 无缝运行。
 
-## 离线本地打开
+---
 
-下载本仓库 ZIP 解压后，**直接双击 `index.html`** 即可在 Chrome / Edge 中离线使用（已内置 `assets/catalog-data.js`，无需配置任何环境）。
+## 二、四机位选镜体系（A / B / C / D）
+
+| 机位 | 定位 | 典型时长 | 推荐使用方式 |
+|---|---|---|---|
+| **A 机位** | 情绪 / 观点 | 3.4s – 4.2s | 开场钩子、章节破题、金句暴论、结尾引导 |
+| **B 机位** | 实操 / 证据 | 3.6s – 4.2s | 终端实跑、红框放大镜、公告划重点、报错/核验单 |
+| **C 机位** | 架构 / 对比 | 4.0s – 4.4s | VS 硬刚对决、桑基流向图、排名赛跑、像素闯关、路线图 |
+| **D 机位** | 特写插镜 | 0.8s – 2.0s | 开启「透明底（Alpha）」导出，直接拖进剪映叠加在口播/录屏上方 |
+
+---
+
+## 三、完整 36 款动效组件清单（`#01`～`#36`）
+
+| 编号 | `type` | 机位 | 组件名称 | 推荐世界观 |
+|---|---|---|---|---|
+| `#01` | `hero-wall` | A | 斜向卡片墙爆发 | `dark-cinema`, `cyber-terminal` |
+| `#02` | `chapter-slam` | A | 黑栏巨号章节揭示 | `dark-cinema`, `swiss-white`, `warm-editorial` |
+| `#03` | `grid-matrix` | C | 3×3 工具矩阵聚焦 | `swiss-white`, `dark-cinema`, `warm-editorial` |
+| `#04` | `kinetic-counter` | A | 斜体巨字数字冲刺 | `cyber-terminal`, `dark-cinema` |
+| `#05` | `cost-formula` | C | 极客白板成本算账 | `swiss-white`, `warm-editorial` |
+| `#06` | `duel-split` | C | 对角斜切红绿对决 | `dark-cinema`, `cyber-terminal` |
+| `#07` | `terminal-hud` | B | 极客终端实跑验收 | `cyber-terminal`, `dark-cinema` |
+| `#08` | `stamp-checklist` | C | 流程打勾红章核验 | `warm-editorial`, `swiss-white` |
+| `#09` | `bar-race` | C | 立体柱状图冠军冲顶 | `dark-cinema`, `swiss-white` |
+| `#10` | `hero-triptych` | A | 三联屏主视觉展示 | `dark-cinema`, `cyber-terminal` |
+| `#11` | `node-flow` | C | 四节点架构动态流 | `swiss-white`, `warm-editorial`, `cyber-terminal` |
+| `#12` | `chat-duel` | C | 双屏真聊天框对比 | `dark-cinema`, `cyber-terminal`, `swiss-white` |
+| `#13` | `ring-gauge` | C | 环形评分仪表盘 | `dark-cinema`, `cyber-terminal` |
+| `#14` | `layer-stack` | C | 等轴测四层架构解剖 | `dark-cinema`, `cyber-terminal` |
+| `#15` | `hud-callout` | B | 全屏界面 HUD 推镜 | `cyber-terminal`, `dark-cinema` |
+| `#16` | `evidence-highlight` | B | 公告证据荧光划重点 | `swiss-white`, `warm-editorial`, `dark-cinema` |
+| `#17` | `color-wipe` | D | 高饱和色卡快切转场 | `swiss-white`, `cyber-terminal`, `dark-cinema` |
+| `#18` | `quote-impact` | A | 大字金句弹性暴击 | `warm-editorial`, `swiss-white`, `dark-cinema` |
+| `#19` | `timeline-roadmap` | C | 四阶段演进路线图 | `cyber-terminal`, `swiss-white`, `warm-editorial` |
+| `#20` | `cta-outro` | A | 结尾资料领取引导 | `dark-cinema`, `warm-editorial`, `swiss-white` |
+| `#21` | `pixel-quest-bar` | C | 像素闯关进度条 | `cyber-terminal`, `dark-cinema`, `swiss-white` |
+| `#22` | `flow-sankey` | C | 资金/数据流向连线 | `dark-cinema`, `cyber-terminal`, `swiss-white` |
+| `#23` | `rank-race-bars` | C | 排名赛跑条 | `dark-cinema`, `swiss-white`, `cyber-terminal` |
+| `#24` | `red-box-magnifier` | B | 红框局部聚焦放大镜 | `swiss-white`, `cyber-terminal`, `warm-editorial` |
+| `#25` | `vs-clash-cards` | C | 双方案硬刚 VS 对决卡 | `dark-cinema`, `cyber-terminal`, `warm-editorial` |
+| `#26` | `error-crash-popup` | B | 报错翻车弹窗 | `cyber-terminal`, `dark-cinema`, `warm-editorial` |
+| `#27` | `audit-stamp-card` | B | 步骤逐项打勾红章落版 | `warm-editorial`, `swiss-white`, `dark-cinema` |
+| `#28` | `perspective-triptych-pro` | A | 3D 透视三联屏 Pro | `dark-cinema`, `cyber-terminal`, `swiss-white` |
+| `#29` | `receipt-verdict` | B | 账单小票滚入结论 | `warm-editorial`, `swiss-white`, `dark-cinema` |
+| `#30` | `price-curve-tiers` | C | 折线走势四档点亮 | `swiss-white`, `dark-cinema`, `warm-editorial` |
+| `#31` | `revenue-wheels` | D | 独立数字滚轮落版 | `dark-cinema`, `cyber-terminal`, `warm-editorial` |
+| `#32` | `breaking-ticker-banner` | D | 红底快讯横条插镜 | `swiss-white`, `warm-editorial`, `dark-cinema` |
+| `#33` | `tag-cloud-question` | A | 标签矩阵散开问号 | `warm-editorial`, `swiss-white`, `dark-cinema` |
+| `#34` | `skill-badge-pipeline` | D | 黑金 Skill 六工序名牌 | `dark-cinema`, `cyber-terminal` |
+| `#35` | `kpi-flash-badge` | D | 核爆数据角标插镜 | `cyber-terminal`, `dark-cinema`, `swiss-white` |
+| `#36` | `verdict-strike-slam` | D | 错判划掉反杀结论 | `warm-editorial`, `swiss-white`, `dark-cinema` |
+
+---
+
+## 四、给小白的一句话 AI 调用方式（Codex / Claude Code / Antigravity）
+
+1. **安装并使用（直接复制给你的 AI 编程助手）**：
+   ```text
+   请安装并使用 GitHub 上的 junzixie/agares-motion-skill，读取它的 SKILL.md 和 catalog.json，把下面这段口播稿配成一套 5 幕 scenes.json（选一套统一的世界观，相邻不重复，含 1 个 D 机位透明插镜）：【这里粘贴你的口播稿】
+   ```
+2. **零代码网页 + 透明通道叠剪映用法**：
+   - 打开 `index.html` → 按 **A/B/C/D 机位** 和 **4 套世界观** 挑好组件 → 点 **「去 Studio 编辑」**；
+   - 如需叠加在实拍口播/录屏上方，点击底部 **「🏁 透明底：开」**（画布显示棋盘格）；
+   - 点击 **「导出视频 (WebM)」** 或 **「保存高清静帧 PNG」**，将生成的 `*_alpha.webm` / `*_alpha.png` 直接拖进剪映画中画轨道即可（无需绿幕抠像）。
+   - 多幕串联时，点击 **「导入 scenes.json」** 粘贴 AI 生成的 JSON，支持 **「📐 安全区」** 红线预览并在导出时自动隐藏。
+
+---
+
+## 五、开源协议与致谢（License & Attribution）
+
+- 本项目主体基于 **MIT License** 开源（`Copyright (c) 2026 junzixie`，见 [LICENSE](LICENSE)）。
+- 部分场景构图灵感借鉴自开源项目 OrenCut Studio 并以纯 Canvas2D 引擎独立重构实现，依据 MIT 协议保留原作者署名（`Copyright (c) 2026 FredTalk`，完整声明见 [NOTICE](NOTICE)）。

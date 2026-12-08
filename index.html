@@ -13,6 +13,7 @@
       --ink: #14161a;
       --muted: #686d78;
       --accent: #ff7a24;
+      --accent-text: #b84209;
       --accent-dark: #14161a;
       --font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
       --mono: ui-monospace, Menlo, Consolas, monospace;
@@ -93,10 +94,15 @@
 
     .filter-bar {
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .filter-row {
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 20px;
       flex-wrap: wrap;
     }
     .pills {
@@ -104,6 +110,7 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      line-height: 1.45;
     }
     .pill {
       border: 1px solid var(--border);
@@ -115,12 +122,21 @@
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
     .pill:hover { color: var(--ink); border-color: var(--border-hover); }
     .pill.active {
       background: var(--accent-dark);
       border-color: var(--accent-dark);
       color: #ffffff;
+    }
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
     }
     .total-count {
       font-size: 12.5px;
@@ -215,12 +231,41 @@
       top: 10px;
       padding: 2px 7px;
       border-radius: 5px;
-      background: rgba(10, 12, 16, 0.75);
+      background: rgba(10, 12, 16, 0.78);
       color: #ff9c59;
       font-size: 11px;
       font-weight: 800;
       font-family: var(--mono);
       border: 1px solid rgba(255, 156, 89, 0.35);
+    }
+    .slot-badge {
+      position: absolute;
+      left: 52px;
+      top: 10px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(10, 12, 16, 0.82);
+      font-size: 11px;
+      font-weight: 800;
+      font-family: var(--mono);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .slot-badge.slot-A { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); }
+    .slot-badge.slot-B { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
+    .slot-badge.slot-C { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.45); }
+    .slot-badge.slot-D { color: #34d399; border-color: rgba(52, 211, 153, 0.45); }
+    .alpha-badge {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(10, 12, 16, 0.75);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      border: 1px solid rgba(255, 255, 255, 0.2);
     }
 
     .card-body {
@@ -244,6 +289,7 @@
       justify-content: space-between;
       gap: 8px;
       padding-top: 4px;
+      line-height: 1.45;
     }
     .card-meta {
       font-size: 12px;
@@ -252,7 +298,7 @@
     .card-action {
       font-size: 12px;
       font-weight: 700;
-      color: var(--accent);
+      color: var(--accent-text);
       text-decoration: none;
       white-space: nowrap;
     }
@@ -275,22 +321,28 @@
       <div>
         <h1>Agares Skill 组件动效库</h1>
         <p class="head-sub">
-          <span>1 个 Skill 内置 20 款大片级动效组件：点击画面直接播放，点右下角进 Studio 改字、导入 JSON 连播与导出。</span>
+          <span>36 款大片级 Canvas2D 动效组件 · 4 套视觉世界观一键切换 · A/B/C/D 四机位选镜 · 支持 Alpha 透明通道叠加剪映。</span>
           <a href="studio.html">打开 Studio</a>
-          <button type="button" id="copyInstallBtn" class="pill" style="padding:3px 10px;font-size:12px;border-color:#ff7a24;color:#ff7a24">📋 复制 AI 安装指令</button>
+          <button type="button" id="copyInstallBtn" class="pill" style="padding:3px 10px;font-size:12px;border-color:#b84209;color:#b84209">📋 复制 AI 安装指令</button>
           <a href="SKILL.md" target="_blank">SKILL.md</a>
           <a href="catalog.json" target="_blank">catalog.json</a>
         </p>
       </div>
       <div class="search-box">
         <span class="search-icon" aria-hidden="true">⌕</span>
-        <input id="searchInput" type="search" placeholder="搜索编号、动效或关键词..." autocomplete="off" />
+        <input id="searchInput" type="search" placeholder="搜索编号、机位、世界观或关键词..." autocomplete="off" />
       </div>
     </header>
 
     <div class="filter-bar">
-      <div id="pillBar" class="pills"></div>
-      <span id="totalCount" class="total-count">9 个组件</span>
+      <div class="filter-row">
+        <div id="slotBar" class="pills" aria-label="按机位筛选"></div>
+        <div id="themeBar" class="pills" aria-label="按视觉世界观筛选"></div>
+      </div>
+      <div class="filter-row">
+        <div id="pillBar" class="pills" aria-label="按分类筛选"></div>
+        <span id="totalCount" class="total-count">36 个组件</span>
+      </div>
     </div>
 
     <main id="cardGrid" class="grid"></main>
@@ -306,9 +358,22 @@
       const { MotionStageEngine, SKINS } = window.WarmOrangeEngine;
       const catalog = window.WARM_ORANGE_CATALOG;
       let activeGroup = '全部';
+      let activeSlot = '全部';
+      let activeTheme = '全部';
       let activeEngines = new Map();
 
       const groups = ['全部', ...new Set(catalog.components.map((c) => c.group))];
+      const slotOptions = [
+        { id: '全部', label: '全部机位' },
+        { id: 'A', label: 'A 情绪/观点' },
+        { id: 'B', label: 'B 实操/证据' },
+        { id: 'C', label: 'C 架构/对比' },
+        { id: 'D', label: 'D 0.8-2s插镜' },
+      ];
+      const themeOptions = [
+        { id: '全部', label: '全部世界观', swatch: '' },
+        ...(catalog.themes || []).map((th) => ({ id: th.id, label: th.name, swatch: th.swatch })),
+      ];
 
       function stopAllPlaying(exceptId) {
         activeEngines.forEach((st, id) => {
@@ -323,6 +388,30 @@
       }
 
       function renderPills() {
+        const slotBar = document.getElementById('slotBar');
+        slotBar.innerHTML = '';
+        slotOptions.forEach((op) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pill' + (op.id === activeSlot ? ' active' : '');
+          btn.textContent = op.label;
+          btn.onclick = () => { activeSlot = op.id; renderPills(); renderGrid(); };
+          slotBar.appendChild(btn);
+        });
+
+        const themeBar = document.getElementById('themeBar');
+        themeBar.innerHTML = '';
+        themeOptions.forEach((th) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pill' + (th.id === activeTheme ? ' active' : '');
+          btn.innerHTML = th.swatch
+            ? `<span class="pill-dot" style="background:${th.swatch}"></span><span>${th.label}</span>`
+            : th.label;
+          btn.onclick = () => { activeTheme = th.id; renderPills(); renderGrid(); };
+          themeBar.appendChild(btn);
+        });
+
         const bar = document.getElementById('pillBar');
         bar.innerHTML = '';
         groups.forEach((g) => {
@@ -345,12 +434,14 @@
 
         const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
         const filtered = catalog.components.filter((c) => {
+          if (activeSlot !== '全部' && c.cameraSlot !== activeSlot) return false;
+          if (activeTheme !== '全部' && !(c.recommendedThemes || []).includes(activeTheme)) return false;
           if (activeGroup !== '全部' && c.group !== activeGroup) return false;
           if (!q) return true;
-          return `${c.id} ${c.title} ${c.group} ${c.desc} ${c.type}`.toLowerCase().includes(q);
+          return `${c.id} ${c.name || ''} ${c.title} ${c.group} ${c.desc} ${c.type} ${c.cameraSlot || ''} ${(c.recommendedThemes || []).join(' ')}`.toLowerCase().includes(q);
         });
 
-        document.getElementById('totalCount').textContent = `${filtered.length} 个组件`;
+        document.getElementById('totalCount').textContent = `${filtered.length} / ${catalog.components.length} 个组件`;
         const grid = document.getElementById('cardGrid');
         const empty = document.getElementById('emptyMsg');
         grid.innerHTML = '';
@@ -371,6 +462,19 @@
           idBadge.textContent = `#${c.id}`;
           thumb.appendChild(idBadge);
 
+          const slot = c.cameraSlot || 'C';
+          const slotBadge = document.createElement('span');
+          slotBadge.className = `slot-badge slot-${slot}`;
+          slotBadge.textContent = `${slot} 机位`;
+          thumb.appendChild(slotBadge);
+
+          if (c.supportsTransparent) {
+            const alphaBadge = document.createElement('span');
+            alphaBadge.className = 'alpha-badge';
+            alphaBadge.textContent = 'Alpha';
+            thumb.appendChild(alphaBadge);
+          }
+
           const durBadge = document.createElement('span');
           durBadge.className = 'dur-badge';
           durBadge.textContent = `${Number(c.defaultData.duration || 4).toFixed(1)} 秒`;
@@ -384,11 +488,12 @@
           overlay.appendChild(circle);
           thumb.appendChild(overlay);
 
+          const previewSkin = activeTheme !== '全部' ? activeTheme : (c.defaultSkin || 'dark-cinema');
           const eng = new MotionStageEngine(canvas);
           eng.setProject({
             title: c.title,
             aspectRatio: '16:9',
-            skin: c.defaultSkin || 'obsidian-dark',
+            skin: previewSkin,
             fps: 30,
             scenes: [c.defaultData],
           });
@@ -423,14 +528,14 @@
             }
           };
 
-          const skinName = (SKINS[c.defaultSkin] && SKINS[c.defaultSkin].name) || c.defaultSkin;
-          const href = `studio.html?id=${encodeURIComponent(c.id)}&ar=16:9&skin=${encodeURIComponent(c.defaultSkin || 'obsidian-dark')}`;
+          const skinName = (SKINS[previewSkin] && SKINS[previewSkin].name) || previewSkin;
+          const href = `studio.html?id=${encodeURIComponent(c.id)}&ar=16:9&skin=${encodeURIComponent(previewSkin)}`;
           const body = document.createElement('div');
           body.className = 'card-body';
           body.innerHTML = `
             <h2 class="card-title">${c.title}</h2>
             <div class="card-meta-row">
-              <span class="card-meta">${c.group} · 第 ${c.id} 号 · ${skinName}</span>
+              <span class="card-meta">${c.name || c.group} · ${slot} 机位 · ${skinName}</span>
               <a class="card-action" href="${href}">去 Studio 编辑 →</a>
             </div>
           `;
