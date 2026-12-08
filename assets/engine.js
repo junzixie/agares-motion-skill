@@ -83,7 +83,8 @@
       this.project = { title: '动效预览', aspectRatio: '16:9', skin: 'dark-cinema', fps: 30, transparentBg: false, scenes: [] };
       this.timeline = [];
       this.totalDuration = 4.0;
-      this.sfxEnabled = false;
+      this.sfxEnabled = true;
+      this.sfxPreset = 'subtle'; // 'off' | 'subtle' | 'cinema'
       this.showSafeZone = false;
       this.transparentBg = false;
       this._isExporting = false;
@@ -224,31 +225,192 @@
       this._raf = requestAnimationFrame(loop);
     }
 
+    setSfxPreset(preset) {
+      const p = ['off', 'subtle', 'cinema'].includes(preset) ? preset : 'subtle';
+      this.sfxPreset = p;
+      this.sfxEnabled = p !== 'off';
+    }
+
+    _makeNoiseBuffer(audioCtx, durSec = 0.36) {
+      const sr = audioCtx.sampleRate || 48000;
+      const len = Math.max(1, Math.floor(sr * durSec));
+      const buf = audioCtx.createBuffer(1, len, sr);
+      const ch = buf.getChannelData(0);
+      // Deterministic PRNG pink-ish filtered noise for reproducible offline MP4 audio
+      let seed = 133791;
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) {
+        seed = (seed * 16807) % 2147483647;
+        const w = (seed / 1073741823.5) - 1;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        ch[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + w * 0.16) * 2.2));
+      }
+      return buf;
+    }
+
+    _scheduleSfxOnContext(audioCtx, dest, kind, atSec, gainScale = 1.0) {
+      const t = Math.max(0, Number(atSec) || 0);
+      const g = Math.max(0.02, gainScale);
+      if (kind === 'impact') {
+        // Deep cinematic sub-thump + punch transient + short air tail
+        const sub = audioCtx.createOscillator();
+        const subGain = audioCtx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(128, t);
+        sub.frequency.exponentialRampToValueAtTime(36, t + 0.28);
+        subGain.gain.setValueAtTime(0.0001, t);
+        subGain.gain.linearRampToValueAtTime(0.42 * g, t + 0.008);
+        subGain.gain.exponentialRampToValueAtTime(0.0008, t + 0.31);
+        sub.connect(subGain); subGain.connect(dest);
+        sub.start(t); sub.stop(t + 0.32);
+
+        const punch = audioCtx.createOscillator();
+        const punchGain = audioCtx.createGain();
+        punch.type = 'triangle';
+        punch.frequency.setValueAtTime(290, t);
+        punch.frequency.exponentialRampToValueAtTime(68, t + 0.065);
+        punchGain.gain.setValueAtTime(0.24 * g, t);
+        punchGain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        punch.connect(punchGain); punchGain.connect(dest);
+        punch.start(t); punch.stop(t + 0.08);
+      } else if (kind === 'snap') {
+        // Tight mechanical click / UI card lock-in
+        const src = audioCtx.createBufferSource();
+        src.buffer = this._makeNoiseBuffer(audioCtx, 0.05);
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1850, t);
+        bp.Q.setValueAtTime(3.2, t);
+        const ng = audioCtx.createGain();
+        ng.gain.setValueAtTime(0.18 * g, t);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.038);
+        src.connect(bp); bp.connect(ng); ng.connect(dest);
+        src.start(t); src.stop(t + 0.045);
+
+        const ping = audioCtx.createOscillator();
+        const pg = audioCtx.createGain();
+        ping.type = 'sine';
+        ping.frequency.setValueAtTime(860, t);
+        ping.frequency.exponentialRampToValueAtTime(420, t + 0.045);
+        pg.gain.setValueAtTime(0.10 * g, t);
+        pg.gain.exponentialRampToValueAtTime(0.001, t + 0.052);
+        ping.connect(pg); pg.connect(dest);
+        ping.start(t); ping.stop(t + 0.055);
+      } else if (kind === 'chime') {
+        // Subtle closing fifth glass harmonic
+        [523.25, 783.99].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const og = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t + i * 0.05);
+          og.gain.setValueAtTime(0.0001, t + i * 0.05);
+          og.gain.linearRampToValueAtTime(0.12 * g, t + i * 0.05 + 0.015);
+          og.gain.exponentialRampToValueAtTime(0.0008, t + i * 0.05 + 0.44);
+          osc.connect(og); og.connect(dest);
+          osc.start(t + i * 0.05); osc.stop(t + i * 0.05 + 0.46);
+        });
+      } else {
+        // Filtered pink-noise air whoosh sweep
+        const src = audioCtx.createBufferSource();
+        src.buffer = this._makeNoiseBuffer(audioCtx, 0.34);
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(1.6, t);
+        bp.frequency.setValueAtTime(260, t);
+        bp.frequency.exponentialRampToValueAtTime(2100, t + 0.13);
+        bp.frequency.exponentialRampToValueAtTime(340, t + 0.31);
+        const wg = audioCtx.createGain();
+        wg.gain.setValueAtTime(0.0001, t);
+        wg.gain.linearRampToValueAtTime(0.28 * g, t + 0.11);
+        wg.gain.exponentialRampToValueAtTime(0.0008, t + 0.32);
+        src.connect(bp); bp.connect(wg); wg.connect(dest);
+        src.start(t); src.stop(t + 0.33);
+      }
+    }
+
+    _classifySceneSfx(sceneType) {
+      const impactSet = new Set([
+        'hero-wall', 'chapter-slam', 'nuke-badge', 'stat-counter',
+        'vs-split', 'quote-impact', 'metric-bar', 'price-drop', 'big-number',
+      ]);
+      const beatSet = new Set([
+        'step-cards', 'checklist-flow', 'terminal-cmd', 'sankey-flow',
+        'pipeline-nodes', 'card-stack', 'chat-bubbles', 'code-diff',
+      ]);
+      return {
+        entry: impactSet.has(sceneType) ? 'impact' : 'whoosh',
+        hasBeats: beatSet.has(sceneType),
+      };
+    }
+
     playSynthSfx(kind) {
-      if (!this.sfxEnabled) return;
+      if (!this.sfxEnabled || this.sfxPreset === 'off') return;
       try {
         if (!this.audioCtx) this.audioCtx = new (global.AudioContext || global.webkitAudioContext)();
-        const now = this.audioCtx.currentTime;
-        const osc = this.audioCtx.createOscillator();
-        const gain = this.audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(this.audioCtx.destination);
-        if (kind === 'impact') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(115, now);
-          osc.frequency.exponentialRampToValueAtTime(38, now + 0.22);
-          gain.gain.setValueAtTime(0.14, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-          osc.start(now); osc.stop(now + 0.25);
-        } else {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(160, now);
-          osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
-          gain.gain.setValueAtTime(0.06, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-          osc.start(now); osc.stop(now + 0.17);
+        if (this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
         }
+        const scale = this.sfxPreset === 'cinema' ? 0.92 : 0.52;
+        this._scheduleSfxOnContext(this.audioCtx, this.audioCtx.destination, kind, this.audioCtx.currentTime, scale);
       } catch (e) {}
+    }
+
+    async buildOfflineAudioTrack(voiceBuf, sfxPreset) {
+      const preset = sfxPreset || this.sfxPreset || 'off';
+      const wantSfx = preset !== 'off';
+      if (!voiceBuf && !wantSfx) return null;
+      if (typeof global.OfflineAudioContext === 'undefined') return voiceBuf || null;
+
+      const sr = voiceBuf ? voiceBuf.sampleRate : 48000;
+      const totalSamples = Math.max(1, Math.ceil(this.totalDuration * sr));
+      const offline = new global.OfflineAudioContext(2, totalSamples, sr);
+
+      // Broadcast peak limiter prevents clipping when voiceover + cinema SFX sum
+      const limiter = offline.createDynamicsCompressor();
+      limiter.threshold.setValueAtTime(-3.0, 0);
+      limiter.knee.setValueAtTime(6.0, 0);
+      limiter.ratio.setValueAtTime(12.0, 0);
+      limiter.attack.setValueAtTime(0.003, 0);
+      limiter.release.setValueAtTime(0.08, 0);
+      limiter.connect(offline.destination);
+
+      if (voiceBuf) {
+        const vSrc = offline.createBufferSource();
+        vSrc.buffer = voiceBuf;
+        const vGain = offline.createGain();
+        vGain.gain.setValueAtTime(1.0, 0);
+        vSrc.connect(vGain);
+        vGain.connect(limiter);
+        vSrc.start(0);
+      }
+
+      if (wantSfx) {
+        const baseScale = preset === 'cinema' ? 0.88 : 0.48;
+        const duckScale = voiceBuf ? baseScale * 0.62 : baseScale;
+        const tl = this.timeline || [];
+        tl.forEach((item, idx) => {
+          const meta = this._classifySceneSfx(item.data && item.data.type);
+          const entryAt = idx === 0 ? 0.02 : item.start;
+          if (entryAt < this.totalDuration - 0.1) {
+            this._scheduleSfxOnContext(offline, limiter, meta.entry, entryAt, duckScale);
+          }
+          if (meta.hasBeats) {
+            if (item.start + 0.55 < item.end - 0.2) {
+              this._scheduleSfxOnContext(offline, limiter, 'snap', item.start + 0.55, duckScale * 0.85);
+            }
+            if (item.dur >= 3.0 && item.start + 1.15 < item.end - 0.2) {
+              this._scheduleSfxOnContext(offline, limiter, 'snap', item.start + 1.15, duckScale * 0.78);
+            }
+          }
+          if (idx === tl.length - 1 && tl.length > 1 && item.end - 0.52 > item.start + 0.4) {
+            this._scheduleSfxOnContext(offline, limiter, 'chime', item.end - 0.52, duckScale * 0.85);
+          }
+        });
+      }
+
+      return await offline.startRendering();
     }
 
     rr(x, y, w, h, r) {
@@ -3687,7 +3849,8 @@
         const cueKey = `${item.idx}`;
         if (cueKey !== this.lastCueKey) {
           this.lastCueKey = cueKey;
-          this.playSynthSfx(item.data.type === 'hero-wall' || item.data.type === 'chapter-slam' ? 'impact' : 'whoosh');
+          const sfxMeta = this._classifySceneSfx(item.data && item.data.type);
+          this.playSynthSfx(sfxMeta.entry);
         }
         this.renderScene(item, localT, W, H, skin);
       }
@@ -3787,28 +3950,42 @@
 
       let audioSource = null;
       let hasAudio = false;
+      let audioLabel = '静音画面';
       let audioNote = '';
-      const audioBuf = options.audioBuffer || null;
-      if (audioBuf && typeof global.AudioEncoder !== 'undefined' && media.AudioBufferSource) {
+      const voiceBuf = options.audioBuffer || null;
+      const exportSfxPreset = options.sfxPreset !== undefined ? options.sfxPreset : prevSfx ? (this.sfxPreset || 'subtle') : 'off';
+      let mixedAudioBuf = null;
+      if (voiceBuf || exportSfxPreset !== 'off') {
+        try {
+          if (onStatus) onStatus('正在离线合成帧级拟音与音轨...');
+          mixedAudioBuf = await this.buildOfflineAudioTrack(voiceBuf, exportSfxPreset);
+        } catch {
+          mixedAudioBuf = voiceBuf || null;
+        }
+      }
+      if (mixedAudioBuf && typeof global.AudioEncoder !== 'undefined' && media.AudioBufferSource) {
         try {
           const codec = media.getFirstEncodableAudioCodec
             ? await media.getFirstEncodableAudioCodec(['aac', 'opus'], {
-                numberOfChannels: audioBuf.numberOfChannels,
-                sampleRate: audioBuf.sampleRate,
+                numberOfChannels: mixedAudioBuf.numberOfChannels,
+                sampleRate: mixedAudioBuf.sampleRate,
                 bitrate: 128_000,
               })
-            : ((await media.canEncodeAudio('aac', { numberOfChannels: audioBuf.numberOfChannels, sampleRate: audioBuf.sampleRate, bitrate: 128_000 })) ? 'aac' : null);
+            : ((await media.canEncodeAudio('aac', { numberOfChannels: mixedAudioBuf.numberOfChannels, sampleRate: mixedAudioBuf.sampleRate, bitrate: 128_000 })) ? 'aac' : null);
           if (codec) {
             audioSource = new media.AudioBufferSource({ codec, bitrate: 128_000 });
             output.addAudioTrack(audioSource);
             hasAudio = true;
+            if (voiceBuf && exportSfxPreset !== 'off') audioLabel = '配音 + 电影拟音混音';
+            else if (voiceBuf) audioLabel = '含配音音轨';
+            else audioLabel = exportSfxPreset === 'cinema' ? '含大片电影拟音 SFX' : '含商务克制拟音 SFX';
           } else {
             audioNote = '（当前浏览器不支持 AAC/Opus 音频编码，已导出无声 MP4）';
           }
         } catch {
           audioNote = '（音频编码初始化失败，已自动降级导出无声 MP4）';
         }
-      } else if (audioBuf) {
+      } else if (mixedAudioBuf) {
         audioNote = '（当前浏览器不支持 WebCodecs AudioEncoder，已导出无声 MP4）';
       }
 
@@ -3820,14 +3997,8 @@
         }
         await output.start();
 
-        if (audioSource && audioBuf) {
-          const maxSamples = Math.min(audioBuf.length, Math.ceil(this.totalDuration * audioBuf.sampleRate));
-          const trimCtx = new OfflineAudioContext(audioBuf.numberOfChannels, Math.max(1, maxSamples), audioBuf.sampleRate);
-          const trimmed = trimCtx.createBuffer(audioBuf.numberOfChannels, Math.max(1, maxSamples), audioBuf.sampleRate);
-          for (let ch = 0; ch < audioBuf.numberOfChannels; ch++) {
-            trimmed.copyToChannel(audioBuf.getChannelData(ch).subarray(0, maxSamples), ch);
-          }
-          await audioSource.add(trimmed);
+        if (audioSource && mixedAudioBuf) {
+          await audioSource.add(mixedAudioBuf);
           audioSource.close();
         }
 
@@ -3857,9 +4028,9 @@
         }
         const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
         if (onStatus) {
-          onStatus(`导出完成：${filename}（${sizeMB} MB · ${hasAudio ? '含配音音轨' : '静音画面'}）${audioNote}`);
+          onStatus(`导出完成：${filename}（${sizeMB} MB · ${hasAudio ? audioLabel : '静音画面'}）${audioNote}`);
         }
-        return { blob, filename, hasAudio, frames: totalFrames, sizeBytes: blob.size };
+        return { blob, filename, hasAudio, audioLabel, sfxPreset: exportSfxPreset, frames: totalFrames, sizeBytes: blob.size };
       } catch (err) {
         await output.cancel().catch(() => {});
         if (onStatus) onStatus(`MP4 导出失败：${err.message}`);

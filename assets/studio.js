@@ -20,9 +20,126 @@
   let uploadedAudioEl = null;
   let uploadedAudioName = '';
   let uploadedAudioUrl = '';
+  let sfxPreset = 'subtle'; // 'subtle' | 'cinema' | 'off'
+  const AUTOSAVE_KEY = 'agares_studio_autosave_v5';
+  const undoStack = [];
+  let autosaveTimer = null;
 
   const $ = (id) => document.getElementById(id);
   const clone = (o) => JSON.parse(JSON.stringify(o));
+
+  function updateUndoUI() {
+    const btn = $('undoBtn');
+    if (btn) btn.disabled = undoStack.length === 0;
+  }
+
+  function pushUndo() {
+    undoStack.push({
+      mode,
+      activeCompId,
+      activeAspect,
+      activeSkin,
+      transparentBg,
+      activeSceneIdx,
+      importedProject: importedProject ? clone(importedProject) : null,
+      activeCompData: compState[activeCompId] ? clone(compState[activeCompId]) : null,
+    });
+    if (undoStack.length > 25) undoStack.shift();
+    updateUndoUI();
+  }
+
+  function scheduleAutosave() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      try {
+        const payload = {
+          v: 5,
+          mode,
+          activeCompId,
+          activeAspect,
+          activeSkin,
+          transparentBg,
+          sfxPreset,
+          activeSceneIdx,
+          importedProject: importedProject ? clone(importedProject) : null,
+          activeCompData: compState[activeCompId] ? clone(compState[activeCompId]) : null,
+          savedAt: Date.now(),
+        };
+        localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(payload));
+        const badge = $('autosaveBadge');
+        if (badge) badge.textContent = '草稿已自动保存';
+      } catch {}
+    }, 240);
+  }
+
+  function formatSrtTimestamp(sec) {
+    const totalMs = Math.max(0, Math.round(Number(sec || 0) * 1000));
+    const hrs = Math.floor(totalMs / 3600000);
+    const mins = Math.floor((totalMs % 3600000) / 60000);
+    const secs = Math.floor((totalMs % 60000) / 1000);
+    const ms = totalMs % 1000;
+    const pad2 = (n) => String(n).padStart(2, '0');
+    return `${pad2(hrs)}:${pad2(mins)}:${pad2(secs)},${String(ms).padStart(3, '0')}`;
+  }
+
+  function exportSrtText() {
+    const tl = (engine && engine.timeline && engine.timeline.length) ? engine.timeline : [];
+    const lines = [];
+    tl.forEach((item, idx) => {
+      const sc = item.data || {};
+      const compMeta = catalog && catalog.components ? catalog.components.find((c) => c.type === sc.type) : null;
+      const text = String(sc.subtitle || sc.headline || sc.title || sc.heading || (compMeta && compMeta.name) || `第 ${idx + 1} 幕`).trim();
+      lines.push(String(idx + 1));
+      lines.push(`${formatSrtTimestamp(item.start)} --> ${formatSrtTimestamp(item.end)}`);
+      lines.push(text);
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  function renderTimelineBar() {
+    const barsEl = $('timelineBars');
+    const badgeEl = $('tlSceneBadge');
+    if (!barsEl || !engine) return;
+    const tl = engine.timeline || [];
+    const curActiveIdx = (mode === 'imported' || mode === 'reel') ? activeSceneIdx : 0;
+    if (badgeEl) {
+      badgeEl.textContent = `${Math.min(curActiveIdx + 1, Math.max(1, tl.length))} / ${tl.length} 幕 · ${engine.totalDuration.toFixed(1)}s`;
+    }
+    const slotColors = { A: '#f97316', B: '#38bdf8', C: '#a78bfa', D: '#34d399' };
+    barsEl.innerHTML = '';
+    tl.forEach((item, idx) => {
+      const sc = item.data || {};
+      const compMeta = catalog && catalog.components ? catalog.components.find((c) => c.type === sc.type) : null;
+      const slot = (compMeta && compMeta.cameraSlot) || 'C';
+      const label = (compMeta && compMeta.name) || sc.type || `第 ${idx + 1} 幕`;
+      const blk = document.createElement('div');
+      blk.className = 'tl-block' + (idx === curActiveIdx ? ' is-active' : '');
+      blk.dataset.sceneIdx = String(idx);
+      blk.style.flex = `${Math.max(0.8, item.dur)} 1 0%`;
+      blk.style.borderLeftColor = slotColors[slot] || '#60a5fa';
+      blk.title = `#${String(idx + 1).padStart(2, '0')} ${label} (${item.start.toFixed(1)}s–${item.end.toFixed(1)}s)`;
+      blk.innerHTML = `
+        <div class="tl-block-top"><span>#${String(idx + 1).padStart(2, '0')}</span><span>${item.dur.toFixed(1)}s</span></div>
+        <div class="tl-block-name">${label}</div>
+      `;
+      blk.onclick = (ev) => {
+        ev.stopPropagation();
+        if (mode === 'imported' || mode === 'reel') {
+          activeSceneIdx = idx;
+          renderInspectorForm();
+          updateHeader();
+          seekToScene(idx);
+          renderTimelineBar();
+          setStatus(`时间轴已定位第 ${idx + 1} 幕（${label}）`);
+        } else {
+          engine.curTime = item.start + 0.1;
+          engine.renderAt(engine.curTime);
+        }
+      };
+      barsEl.appendChild(blk);
+    });
+  }
 
   function setStatus(msg) {
     const el = $('statusMsg');
@@ -97,6 +214,8 @@
       engine.renderAt(prevT);
     }
     updateSpecPill();
+    renderTimelineBar();
+    scheduleAutosave();
   }
 
   function updateHeader() {
@@ -333,6 +452,7 @@
       const addBtn = document.createElement('button');
       addBtn.type = 'button'; addBtn.className = 'btn-secondary'; addBtn.textContent = '+ 加一幕';
       addBtn.onclick = () => {
+        pushUndo();
         const nextComp = catalog.components[(scenes.length * 3) % catalog.components.length];
         scenes.splice(activeSceneIdx + 1, 0, clone(nextComp.defaultData));
         activeSceneIdx = activeSceneIdx + 1;
@@ -344,6 +464,7 @@
       upBtn.disabled = activeSceneIdx === 0;
       upBtn.onclick = () => {
         if (activeSceneIdx <= 0) return;
+        pushUndo();
         const tmp = scenes[activeSceneIdx - 1];
         scenes[activeSceneIdx - 1] = scenes[activeSceneIdx];
         scenes[activeSceneIdx] = tmp;
@@ -355,6 +476,7 @@
       downBtn.disabled = activeSceneIdx >= scenes.length - 1;
       downBtn.onclick = () => {
         if (activeSceneIdx >= scenes.length - 1) return;
+        pushUndo();
         const tmp = scenes[activeSceneIdx + 1];
         scenes[activeSceneIdx + 1] = scenes[activeSceneIdx];
         scenes[activeSceneIdx] = tmp;
@@ -366,6 +488,7 @@
       delBtn.disabled = scenes.length <= 1;
       delBtn.onclick = () => {
         if (scenes.length <= 1) return;
+        pushUndo();
         scenes.splice(activeSceneIdx, 1);
         activeSceneIdx = Math.max(0, activeSceneIdx - 1);
         syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
@@ -387,6 +510,7 @@
         swSel.appendChild(opt);
       });
       swSel.onchange = () => {
+        pushUndo();
         const nextComp = getComp(swSel.value);
         const replacement = clone(nextComp.defaultData);
         if (curScene.subtitle) replacement.subtitle = curScene.subtitle;
@@ -871,8 +995,17 @@
     syncTransparentUI();
 
     engine.startLoop((cur, total) => {
-      $('scrubber').value = Math.round((cur / total) * 1000);
+      const pct = total > 0 ? Math.max(0, Math.min(100, (cur / total) * 100)) : 0;
+      $('scrubber').value = Math.round(pct * 10);
       $('clockTxt').textContent = `${cur.toFixed(2)}s / ${total.toFixed(2)}s`;
+      const ph = $('timelinePlayhead');
+      if (ph) ph.style.left = `${pct.toFixed(2)}%`;
+      const barsEl = $('timelineBars');
+      if (barsEl && engine.timeline.length) {
+        const playingItem = engine.timeline.find((s) => cur >= s.start && cur < s.end) || engine.timeline[engine.timeline.length - 1];
+        const pIdx = playingItem ? playingItem.idx : 0;
+        Array.from(barsEl.children).forEach((el, i) => el.classList.toggle('is-playing', i === pIdx));
+      }
       if (uploadedAudioEl && engine.playing && !engine._isExporting) {
         if (cur < uploadedAudioEl.duration) {
           if (uploadedAudioEl.paused) uploadedAudioEl.play().catch(() => {});
@@ -1054,7 +1187,86 @@
       engine.curTime = 0; engine.lastCueKey = ''; engine.playing = true; $('playBtn').textContent = '⏸ 暂停';
       if (uploadedAudioEl) { uploadedAudioEl.currentTime = 0; uploadedAudioEl.play().catch(() => {}); }
     };
-    $('sfxBtn').onclick = () => { engine.sfxEnabled = !engine.sfxEnabled; $('sfxBtn').textContent = engine.sfxEnabled ? '🔊 音效：开' : '🔇 音效：关'; };
+    const syncSfxUI = () => {
+      engine.setSfxPreset(sfxPreset);
+      const btn = $('sfxBtn');
+      if (!btn) return;
+      const map = { subtle: '🔈 拟音：商务', cinema: '🔊 拟音：大片', off: '🔇 拟音：关' };
+      btn.textContent = map[sfxPreset] || '🔈 拟音：商务';
+      btn.classList.toggle('is-on', sfxPreset !== 'off');
+    };
+    syncSfxUI();
+    $('sfxBtn').onclick = () => {
+      const order = ['subtle', 'cinema', 'off'];
+      sfxPreset = order[(order.indexOf(sfxPreset) + 1) % order.length];
+      syncSfxUI();
+      if (sfxPreset !== 'off') engine.playSynthSfx(sfxPreset === 'cinema' ? 'impact' : 'whoosh');
+      scheduleAutosave();
+      setStatus(sfxPreset === 'cinema'
+        ? '已切换至「大片电影拟音」：预览与导出 H.264 MP4 自动帧级混入低频重击与气浪转场'
+        : (sfxPreset === 'subtle' ? '已切换至「商务克制拟音」：轻柔转场拟音，导出 MP4 自动避让人声混音' : '已关闭内置拟音（仅导出纯画面或导入配音）'));
+    };
+
+    const tlTrack = $('timelineTrack');
+    if (tlTrack) {
+      let draggingTl = false;
+      const scrubTrack = (clientX) => {
+        const rect = tlTrack.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+        engine.playing = false;
+        $('playBtn').textContent = '▶ 播放';
+        engine.curTime = ratio * engine.totalDuration;
+        engine.renderAt(engine.curTime);
+      };
+      tlTrack.addEventListener('pointerdown', (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest('.tl-block')) return;
+        draggingTl = true;
+        scrubTrack(ev.clientX);
+      });
+      window.addEventListener('pointermove', (ev) => { if (draggingTl) scrubTrack(ev.clientX); });
+      window.addEventListener('pointerup', () => { draggingTl = false; });
+    }
+
+    function performUndo() {
+      if (!undoStack.length) return false;
+      const snap = undoStack.pop();
+      mode = snap.mode;
+      activeCompId = snap.activeCompId;
+      activeAspect = snap.activeAspect;
+      activeSkin = snap.activeSkin;
+      transparentBg = snap.transparentBg;
+      activeSceneIdx = snap.activeSceneIdx;
+      importedProject = snap.importedProject;
+      if (snap.activeCompData) compState[activeCompId] = snap.activeCompData;
+      $('arSelect').value = activeAspect;
+      syncTransparentUI();
+      updateModeButtons(); renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(false);
+      updateUndoUI();
+      setStatus('已撤销上一步编辑操作');
+      return true;
+    }
+    if ($('undoBtn')) $('undoBtn').onclick = performUndo;
+
+    window.addEventListener('keydown', (e) => {
+      const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        if (undoStack.length) { e.preventDefault(); performUndo(); }
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        $('playBtn').click();
+      } else if (e.key === 'ArrowLeft' && (mode === 'imported' || mode === 'reel') && importedProject && importedProject.scenes.length) {
+        e.preventDefault();
+        activeSceneIdx = Math.max(0, activeSceneIdx - 1);
+        renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx); renderTimelineBar();
+      } else if (e.key === 'ArrowRight' && (mode === 'imported' || mode === 'reel') && importedProject && importedProject.scenes.length) {
+        e.preventDefault();
+        activeSceneIdx = Math.min(importedProject.scenes.length - 1, activeSceneIdx + 1);
+        renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx); renderTimelineBar();
+      }
+    });
     if (transparentBtn) {
       transparentBtn.onclick = () => {
         transparentBg = !transparentBg;
@@ -1164,7 +1376,7 @@
           const name = mode === 'imported'
             ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
             : (mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`);
-          await engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer });
+          await engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset });
         } catch (err) {
           setStatus(err.message);
         } finally {
@@ -1200,6 +1412,55 @@
         setStatus(transparentBg
           ? `已保存透明通道 PNG：${name}.png（含 Alpha 透明背景，可直接做贴片）`
           : `已保存当前帧高清 PNG：${name}.png（可直接做封面或图文卡，已自动隐藏红线）`);
+      };
+    }
+
+    if ($('exportSrtBtn')) {
+      $('exportSrtBtn').onclick = () => {
+        const srt = exportSrtText();
+        const blob = new Blob([srt], { type: 'text/plain;charset=utf-8' });
+        const name = (buildCurrentProject().title || 'agares_subtitles').replace(/[\\/:*?"<>|]/g, '_');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${name}.srt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        setStatus(`已导出剪映精确字幕：${name}.srt（共 ${engine.timeline.length} 条时间轴字幕）`);
+      };
+    }
+
+    if ($('saveProjBtn')) {
+      $('saveProjBtn').onclick = () => {
+        const proj = buildCurrentProject();
+        proj.sfxPreset = sfxPreset;
+        const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json;charset=utf-8' });
+        const name = (proj.title || 'agares_project').replace(/[\\/:*?"<>|]/g, '_');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${name}.agares.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        setStatus(`已保存工程文件：${name}.agares.json（随时可在任意电脑打开继续编辑）`);
+      };
+    }
+
+    if ($('loadProjBtn') && $('projFileInput')) {
+      $('loadProjBtn').onclick = () => $('projFileInput').click();
+      $('projFileInput').onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const txt = await file.text();
+          pushUndo();
+          const parsed = JSON.parse(txt);
+          if (parsed && parsed.sfxPreset) { sfxPreset = parsed.sfxPreset; syncSfxUI(); }
+          importScenesJson(parsed);
+          setStatus(`已恢复工程文件：${file.name}（共 ${parsed.scenes ? parsed.scenes.length : 1} 幕）`);
+        } catch (err) {
+          setStatus(`工程文件读取失败：${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
       };
     }
 
@@ -1246,14 +1507,18 @@
       selectScene: (idx) => {
         if (!importedProject || !importedProject.scenes || !importedProject.scenes[idx]) return false;
         activeSceneIdx = idx;
-        renderInspectorForm(); updateHeader(); seekToScene(idx);
+        renderInspectorForm(); updateHeader(); seekToScene(idx); renderTimelineBar();
         return true;
       },
+      setSfxPreset: (p) => { sfxPreset = ['off', 'subtle', 'cinema'].includes(p) ? p : 'subtle'; syncSfxUI(); return sfxPreset; },
+      exportSrtText,
+      undo: performUndo,
       exportWebM: (name) => engine.exportWebM(name, setStatus),
-      exportMP4: (name, opts) => engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, ...(opts || {}) }),
+      exportMP4: (name, opts) => engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset, ...(opts || {}) }),
     };
 
-    // Auto-load scenes sent from checker.html ("一键切幕送入 Studio")
+    // Auto-load scenes sent from checker.html ("一键切幕送入 Studio") OR restore localStorage draft
+    let loadedFromChecker = false;
     try {
       const pendingRaw = localStorage.getItem('agares_pending_scenes');
       if (pendingRaw && (params.get('from') === 'checker' || !params.get('id'))) {
@@ -1264,11 +1529,36 @@
           if (pendingObj.aspectRatio === '9:16' || pendingObj.aspectRatio === '16:9') built.aspectRatio = pendingObj.aspectRatio;
           if (pendingObj.skin) built.skin = pendingObj.skin;
           importScenesJson(built);
-          setStatus(`已自动载入口播体检切分的 ${built.scenes.length} 幕分镜！可直接点右下角「导出 MP4」`);
+          loadedFromChecker = true;
+          setStatus(`已自动载入口播体检切分的 ${built.scenes.length} 幕分镜！支持比例时间轴精编与含拟音 MP4 导出`);
         }
       }
-    } catch {
-      // Ignore malformed storage payload
+    } catch {}
+
+    if (!loadedFromChecker && !params.get('id') && !params.get('from')) {
+      try {
+        const draftRaw = localStorage.getItem(AUTOSAVE_KEY);
+        if (draftRaw) {
+          const d = JSON.parse(draftRaw);
+          if (d && d.v === 5) {
+            if (d.sfxPreset) { sfxPreset = d.sfxPreset; syncSfxUI(); }
+            if (d.activeAspect === '9:16' || d.activeAspect === '16:9') { activeAspect = d.activeAspect; $('arSelect').value = activeAspect; }
+            if (d.activeSkin && catalog.skins.some((s) => s.id === d.activeSkin)) activeSkin = d.activeSkin;
+            if (typeof d.transparentBg === 'boolean') { transparentBg = d.transparentBg; syncTransparentUI(); }
+            if ((d.mode === 'imported' || d.mode === 'reel') && d.importedProject && Array.isArray(d.importedProject.scenes) && d.importedProject.scenes.length) {
+              importedProject = d.importedProject;
+              activeSceneIdx = Math.min(d.activeSceneIdx || 0, importedProject.scenes.length - 1);
+              mode = d.mode;
+              updateModeButtons(); renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(false);
+              setStatus(`已自动恢复上次编辑草稿（共 ${importedProject.scenes.length} 幕）`);
+            } else if (d.activeCompId && compState[d.activeCompId]) {
+              activeCompId = d.activeCompId;
+              if (d.activeCompData) compState[activeCompId] = d.activeCompData;
+              renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(false);
+            }
+          }
+        }
+      } catch {}
     }
   }
 

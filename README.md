@@ -1,13 +1,17 @@
-# Agares Motion Studio（`agares-motion-skill` v4.1）
+# Agares Motion Studio（`agares-motion-skill` v5.0）
 
-**口播去 AI 味体检 + 36 款高视觉密度 Canvas2D 动效 + 多幕逐幕精修时间轴 + 浏览器离线直出 H.264 MP4（支持配音混音 & SRT 自动配镜）+ Alpha 透明底 WebM + AI Agent Skill** —— 纯静态零服务器成本，打开浏览器即可完成从口播质检到成片导出的全流程。
+**口播去 AI 味体检 + 36 款高视觉密度 Canvas2D 动效 + 可视化多幕比例时间轴 + 零版权 WebAudio 电影级拟音 SFX（帧级同步混入 H.264 MP4）+ 配音/SRT 双向联动 + 工程存档 + Alpha 透明底 WebM + AI Agent Skill** —— 纯静态零服务器成本，打开浏览器即可完成从口播质检到有声成片与剪映字幕导出的完整闭环。
 
 - **在线组件展厅（36 款动效）**：https://junzixie.github.io/agares-motion-skill/
 - **口播去 AI 味体检 → 一键切幕送入配片**：https://junzixie.github.io/agares-motion-skill/checker.html
-- **在线 Studio 编辑器（逐幕精修 / MP4 / 透明 WebM / 配音 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
+- **在线 Studio v5.0 工作台（比例时间轴 / 电影拟音 SFX / 离线 MP4 / 剪映 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
 - **机器可读组件目录**：https://junzixie.github.io/agares-motion-skill/catalog.json
 - **Skill 入口文档**：[SKILL.md](SKILL.md) · **零门槛提示词**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
-- **姊妹开源项目（前端去 AI 味 + 艺术落地页 Skill）**：[junzixie/ui-craft](https://github.com/junzixie/ui-craft)
+- **姊妹开源项目（前端去 AI 味 + 14 项实机体检 + 实时 Token 实验室）**：[junzixie/ui-craft](https://github.com/junzixie/ui-craft)
+
+<p align="center">
+  <a href="https://junzixie.github.io/agares-motion-skill/studio.html"><img src="./docs/studio-v5-overview.png" width="100%" alt="Agares Motion Studio v5.0 可视化多幕比例时间轴、电影级 WebAudio 拟音与离线 MP4 导出工作台"></a>
+</p>
 
 <p align="center">
   <a href="https://junzixie.github.io/agares-motion-skill/"><img src="./docs/gallery-overview.png" width="100%" alt="Agares Motion Studio 36 款动效组件展厅与 4 套视觉世界观筛选"></a>
@@ -16,6 +20,11 @@
 <p align="center">
   <a href="https://junzixie.github.io/agares-motion-skill/checker.html"><img src="./docs/checker-overview.png" width="100%" alt="口播去 AI 味零费用体检器与一键送入 Studio 配片"></a>
 </p>
+
+### v5.0 核心升级亮点
+- **零版权 WebAudio 电影级拟音合成器**：无需下载外部音效包，浏览器纯数学合成气浪 Whoosh、低频重击 Sub-Thump、清脆机械 Snap 与结尾 Chime，提供 `商务 / 大片 / 关` 三档切换，导出 H.264 MP4 时自动通过 `OfflineAudioContext` 与人声配音智能避让混音（含广播级峰值限幅）。
+- **可视化按时长比例时间轴**：画布下方实时按秒数等比渲染每幕色条与播放头指针，点哪幕即刻编辑哪幕，支持 `Space` 播放暂停、`← / →` 切幕与 `Ctrl+Z` 撤销。
+- **完整创作者交付闭环**：浏览器自动存草稿防丢稿 + 一键导出/打开 `.agares.json` 工程文件 + 一键导出精确时间码 `.srt` 字幕进剪映 + 一键保存满分辨率高清封面 `.png`。
 
 ---
 

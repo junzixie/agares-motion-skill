@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>Agares Motion Studio v4.0 · 36 款动效与离线 MP4 编辑器</title>
+  <title>Agares Motion Studio v5.0 · 36 款动效 · 电影拟音 · 离线 MP4 工作台</title>
   <link rel="stylesheet" href="assets/studio.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
     <a class="brand" href="index.html">
       <span class="brand-mark" aria-hidden="true">A</span>
       <span>Agares Motion Studio</span>
-      <span class="brand-sub">v4.0 · MP4 / Alpha WebM / 配音字幕联动</span>
+      <span class="brand-sub">v5.0 · 电影拟音 SFX / 比例时间轴 / 离线 MP4</span>
     </a>
 
     <div class="top-links">
@@ -67,7 +67,24 @@
         <span id="clockTxt" class="clock">0.00s / 4.20s</span>
         <button type="button" id="transparentBtn" title="开启透明背景（Alpha 通道）：预览显示棋盘格，导出透明 WebM / PNG 可直接拖进剪映叠原片">🏁 透明底：关</button>
         <button type="button" id="safeZoneBtn" title="预览 9:16 抖音/小红书安全区（导出时自动隐藏）">📐 安全区：关</button>
-        <button type="button" id="sfxBtn">🔇 音效：关</button>
+        <button type="button" id="sfxBtn" class="is-on" title="内置零版权 WebAudio 电影拟音（商务 / 大片 / 关），导出 H.264 MP4 自动帧级混音">🔈 拟音：商务</button>
+      </div>
+      <div class="timeline-dock" aria-label="可视化多幕比例时间轴">
+        <div class="timeline-meta">
+          <div class="tl-left">
+            <span class="tl-title">比例时间轴</span>
+            <span id="tlSceneBadge" class="tl-badge">1 / 1 幕</span>
+            <span id="autosaveBadge" class="tl-save">草稿已自动保存</span>
+          </div>
+          <div class="tl-right">
+            <span class="kbd-hints">Space 播放 · ←/→ 切幕 · Ctrl+Z 撤销</span>
+            <button type="button" id="undoBtn" class="tl-undo-btn" disabled>↶ 撤销</button>
+          </div>
+        </div>
+        <div id="timelineTrack" class="timeline-track" role="slider" aria-label="点击或拖拽时间轴跳帧" tabindex="0">
+          <div id="timelineBars" class="timeline-bars"></div>
+          <div id="timelinePlayhead" class="timeline-playhead" style="left:0%"></div>
+        </div>
       </div>
     </section>
 
@@ -103,23 +120,31 @@
           </div>
         </div>
 
-        <button type="button" id="resetBtn" class="btn-secondary">恢复该组件默认示例</button>
+        <div class="btn-row">
+          <button type="button" id="resetBtn" class="btn-secondary">恢复组件默认</button>
+          <button type="button" id="copyAiBtn" class="btn-secondary">复制 AI 指令</button>
+        </div>
       </div>
 
       <div class="inspector-foot">
         <div class="btn-row">
-          <button type="button" id="exportMp4Btn" class="btn-primary">导出 MP4 (H.264)</button>
+          <button type="button" id="exportMp4Btn" class="btn-primary">导出 MP4 (含拟音)</button>
           <button type="button" id="exportBtn" class="btn-secondary">导出透明 WebM</button>
         </div>
         <div class="btn-row">
-          <button type="button" id="exportPngBtn" class="btn-secondary">保存静帧 PNG</button>
-          <button type="button" id="importJsonBtn" class="btn-secondary">导入 scenes.json</button>
+          <button type="button" id="exportPngBtn" class="btn-secondary">导出高清封面 PNG</button>
+          <button type="button" id="exportSrtBtn" class="btn-secondary">导出剪映字幕 SRT</button>
         </div>
         <div class="btn-row">
-          <button type="button" id="copyJsonBtn" class="btn-secondary">复制 scenes.json</button>
-          <button type="button" id="copyAiBtn" class="btn-secondary">复制 AI 指令</button>
+          <button type="button" id="saveProjBtn" class="btn-secondary">保存工程 .json</button>
+          <button type="button" id="loadProjBtn" class="btn-secondary">打开工程 .json</button>
+          <input id="projFileInput" type="file" accept=".json,.agares.json,application/json" hidden />
         </div>
-        <div id="statusMsg" class="status-msg" role="status" aria-live="polite">就绪 · 支持离线直出 MP4 与透明底 WebM</div>
+        <div class="btn-row">
+          <button type="button" id="importJsonBtn" class="btn-secondary">粘贴 scenes.json</button>
+          <button type="button" id="copyJsonBtn" class="btn-secondary">复制 scenes.json</button>
+        </div>
+        <div id="statusMsg" class="status-msg" role="status" aria-live="polite">就绪 · 内置电影级 WebAudio 拟音，支持离线直出 MP4 与剪映字幕</div>
       </div>
     </aside>
   </main>
