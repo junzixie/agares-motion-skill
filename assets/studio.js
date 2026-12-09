@@ -20,6 +20,10 @@
   let uploadedAudioEl = null;
   let uploadedAudioName = '';
   let uploadedAudioUrl = '';
+  let uploadedScreenshotUrl = '';
+  let uploadedScreenshotName = '';
+  let shotFocusX = 0.46;
+  let shotFocusY = 0.40;
   let sfxPreset = 'subtle'; // 'subtle' | 'cinema' | 'off'
   const AUTOSAVE_KEY = 'agares_studio_autosave_v5';
   const undoStack = [];
@@ -60,6 +64,10 @@
           activeSkin,
           transparentBg,
           sfxPreset,
+          uploadedScreenshotUrl,
+          uploadedScreenshotName,
+          shotFocusX,
+          shotFocusY,
           activeSceneIdx,
           importedProject: importedProject ? clone(importedProject) : null,
           activeCompData: compState[activeCompId] ? clone(compState[activeCompId]) : null,
@@ -156,6 +164,18 @@
     return catalog.components.find((c) => c.id === id) || catalog.components[0];
   }
 
+  function applyShotMeta(scenes) {
+    return (scenes || []).map((s) => {
+      const copy = clone(s);
+      if (uploadedScreenshotUrl && !copy.screenshotUrl) copy.screenshotUrl = uploadedScreenshotUrl;
+      if (uploadedScreenshotUrl) {
+        if (copy.focusX === undefined) copy.focusX = shotFocusX;
+        if (copy.focusY === undefined) copy.focusY = shotFocusY;
+      }
+      return copy;
+    });
+  }
+
   function buildCurrentProject() {
     if (mode === 'imported' && importedProject && Array.isArray(importedProject.scenes) && importedProject.scenes.length) {
       return {
@@ -163,8 +183,9 @@
         aspectRatio: activeAspect,
         skin: activeSkin,
         transparentBg,
+        screenshotUrl: uploadedScreenshotUrl || importedProject.screenshotUrl || '',
         fps: 30,
-        scenes: clone(importedProject.scenes),
+        scenes: applyShotMeta(importedProject.scenes),
       };
     }
     if (mode === 'reel') {
@@ -184,8 +205,9 @@
         aspectRatio: activeAspect,
         skin: activeSkin,
         transparentBg,
+        screenshotUrl: uploadedScreenshotUrl || importedProject.screenshotUrl || '',
         fps: 30,
-        scenes: clone(importedProject.scenes),
+        scenes: applyShotMeta(importedProject.scenes),
       };
     }
     const comp = getComp(activeCompId);
@@ -194,8 +216,9 @@
       aspectRatio: activeAspect,
       skin: activeSkin,
       transparentBg,
+      screenshotUrl: uploadedScreenshotUrl || '',
       fps: 30,
-      scenes: [clone(compState[comp.id])],
+      scenes: applyShotMeta([compState[comp.id]]),
     };
   }
 
@@ -1097,6 +1120,146 @@
       }
     };
 
+    // v5.1 Real product screenshot upload, drag-drop onto canvas, and focal sliders
+    const SHOT_COMPAT_IDS = ['15', '16', '24', '28'];
+    const syncShotUI = () => {
+      const line = $('shotStatusLine');
+      const clr = $('clearShotBtn');
+      const sliders = $('focusSlidersWrap');
+      if (line) {
+        line.textContent = uploadedScreenshotUrl
+          ? `已载入实拍图：${uploadedScreenshotName || '自定义产品截图'}（#15/#16/#24 放大镜/#28 自动套用）`
+          : '支持直接把软件/网页截图拖进中间画布，自动套入 2.2× 放大镜与 3D 窗口';
+        line.style.color = uploadedScreenshotUrl ? '#6ee7b7' : '#8b95a7';
+      }
+      if (clr) clr.hidden = !uploadedScreenshotUrl;
+      if (sliders) sliders.hidden = !uploadedScreenshotUrl;
+      if ($('focusXRange')) $('focusXRange').value = String(Math.round(shotFocusX * 100));
+      if ($('focusYRange')) $('focusYRange').value = String(Math.round(shotFocusY * 100));
+      if ($('focusXVal')) $('focusXVal').textContent = `${Math.round(shotFocusX * 100)}%`;
+      if ($('focusYVal')) $('focusYVal').textContent = `${Math.round(shotFocusY * 100)}%`;
+    };
+
+    const compressImageFile = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('图片读取失败'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('无法解码图片格式'));
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            const sc = maxDim / Math.max(w, h);
+            w = Math.round(w * sc);
+            h = Math.round(h * sc);
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', 0.88));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const applyUploadedScreenshot = (dataUrl, name, autoJump = true) => {
+      uploadedScreenshotUrl = dataUrl || '';
+      uploadedScreenshotName = name || '产品实拍图';
+      if (autoJump && mode === 'single' && !SHOT_COMPAT_IDS.includes(activeCompId)) {
+        activeCompId = '24'; // Auto-jump to #24 Red-Box Magnifier so user sees instant 2.2x optical zoom!
+        renderCompList();
+        renderInspectorForm();
+        updateHeader();
+      }
+      syncShotUI();
+      syncEngine(false);
+      if (uploadedScreenshotUrl) {
+        setStatus(`已嵌入产品实拍图「${uploadedScreenshotName}」——拖右侧焦点滑块可精确定位 2.2× 放大镜区域`);
+      }
+    };
+
+    if ($('uploadShotBtn') && $('shotFileInput')) {
+      $('uploadShotBtn').onclick = () => $('shotFileInput').click();
+      $('shotFileInput').onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const url = await compressImageFile(file);
+          applyUploadedScreenshot(url, file.name, true);
+        } catch (err) {
+          setStatus(`截图导入失败：${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
+      };
+    }
+    if ($('clearShotBtn')) {
+      $('clearShotBtn').onclick = () => {
+        uploadedScreenshotUrl = '';
+        uploadedScreenshotName = '';
+        syncShotUI();
+        syncEngine(false);
+        setStatus('已清除实拍截图，恢复组件默认矢量界面');
+      };
+    }
+    const updateFocusFromSliders = () => {
+      shotFocusX = Number($('focusXRange').value) / 100;
+      shotFocusY = Number($('focusYRange').value) / 100;
+      if ($('focusXVal')) $('focusXVal').textContent = `${Math.round(shotFocusX * 100)}%`;
+      if ($('focusYVal')) $('focusYVal').textContent = `${Math.round(shotFocusY * 100)}%`;
+      if (mode === 'single' && compState[activeCompId]) {
+        compState[activeCompId].focusX = shotFocusX;
+        compState[activeCompId].focusY = shotFocusY;
+      } else if (importedProject && importedProject.scenes && importedProject.scenes[activeSceneIdx]) {
+        importedProject.scenes[activeSceneIdx].focusX = shotFocusX;
+        importedProject.scenes[activeSceneIdx].focusY = shotFocusY;
+      }
+      syncEngine(false);
+    };
+    if ($('focusXRange')) $('focusXRange').oninput = updateFocusFromSliders;
+    if ($('focusYRange')) $('focusYRange').oninput = updateFocusFromSliders;
+
+    const stageWrap = document.querySelector('.stage-wrap');
+    if (stageWrap) {
+      stageWrap.addEventListener('dragover', (ev) => {
+        ev.preventDefault();
+        stageWrap.classList.add('is-dragover');
+      });
+      stageWrap.addEventListener('dragleave', () => stageWrap.classList.remove('is-dragover'));
+      stageWrap.addEventListener('drop', async (ev) => {
+        ev.preventDefault();
+        stageWrap.classList.remove('is-dragover');
+        const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (file && file.type && file.type.startsWith('image/')) {
+          try {
+            const url = await compressImageFile(file);
+            applyUploadedScreenshot(url, file.name, true);
+          } catch (err) {
+            setStatus(`拖入图片失败：${err.message}`);
+          }
+        }
+      });
+    }
+    syncShotUI();
+
+    // v5.1 Dismissible 3-second onboarding strip
+    const onboardBar = $('studioOnboard');
+    if (onboardBar) {
+      try {
+        if (localStorage.getItem('agares_studio_onboard_seen') === '1') onboardBar.hidden = true;
+      } catch {}
+      const dismissBtn = $('dismissStudioOnboard');
+      if (dismissBtn) {
+        dismissBtn.onclick = () => {
+          onboardBar.hidden = true;
+          try { localStorage.setItem('agares_studio_onboard_seen', '1'); } catch {}
+        };
+      }
+    }
+
     if ($('uploadAudioBtn') && $('audioFileInput')) {
       $('uploadAudioBtn').onclick = () => $('audioFileInput').click();
       $('audioFileInput').onchange = async (e) => {
@@ -1511,6 +1674,12 @@
         return true;
       },
       setSfxPreset: (p) => { sfxPreset = ['off', 'subtle', 'cinema'].includes(p) ? p : 'subtle'; syncSfxUI(); return sfxPreset; },
+      setScreenshotDataUrl: (dataUrl, fx, fy, name = 'product-shot.png') => {
+        if (typeof fx === 'number') shotFocusX = fx;
+        if (typeof fy === 'number') shotFocusY = fy;
+        applyUploadedScreenshot(dataUrl, name, false);
+        return Boolean(uploadedScreenshotUrl);
+      },
       exportSrtText,
       undo: performUndo,
       exportWebM: (name) => engine.exportWebM(name, setStatus),
@@ -1542,6 +1711,13 @@
           const d = JSON.parse(draftRaw);
           if (d && d.v === 5) {
             if (d.sfxPreset) { sfxPreset = d.sfxPreset; syncSfxUI(); }
+            if (d.uploadedScreenshotUrl) {
+              uploadedScreenshotUrl = d.uploadedScreenshotUrl;
+              uploadedScreenshotName = d.uploadedScreenshotName || '已存实拍截图';
+              if (typeof d.shotFocusX === 'number') shotFocusX = d.shotFocusX;
+              if (typeof d.shotFocusY === 'number') shotFocusY = d.shotFocusY;
+              syncShotUI();
+            }
             if (d.activeAspect === '9:16' || d.activeAspect === '16:9') { activeAspect = d.activeAspect; $('arSelect').value = activeAspect; }
             if (d.activeSkin && catalog.skins.some((s) => s.id === d.activeSkin)) activeSkin = d.activeSkin;
             if (typeof d.transparentBg === 'boolean') { transparentBg = d.transparentBg; syncTransparentUI(); }

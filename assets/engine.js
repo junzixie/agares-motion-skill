@@ -88,6 +88,7 @@
       this.showSafeZone = false;
       this.transparentBg = false;
       this._isExporting = false;
+      this._imgCache = new Map();
       this.audioCtx = null;
       this.lastCueKey = '';
       this.playing = true;
@@ -411,6 +412,72 @@
       }
 
       return await offline.startRendering();
+    }
+
+    getUploadedImage(d) {
+      const src = (d && d.screenshotUrl) || (this.project && this.project.screenshotUrl) || '';
+      if (!src) return null;
+      let img = this._imgCache.get(src);
+      if (!img) {
+        img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => { if (!this._isExporting) this.renderAt(this.curTime); };
+        img.src = src;
+        this._imgCache.set(src, img);
+      }
+      return (img.complete && img.naturalWidth > 0) ? img : null;
+    }
+
+    async preloadProjectImages() {
+      const urls = new Set();
+      if (this.project && this.project.screenshotUrl) urls.add(this.project.screenshotUrl);
+      (this.project && this.project.scenes || []).forEach((s) => {
+        if (s && s.screenshotUrl) urls.add(s.screenshotUrl);
+      });
+      await Promise.all([...urls].map((src) => new Promise((res) => {
+        let img = this._imgCache.get(src);
+        if (!img) {
+          img = new Image();
+          img.crossOrigin = 'anonymous';
+          this._imgCache.set(src, img);
+          img.onload = res;
+          img.onerror = res;
+          img.src = src;
+        } else if (img.complete) {
+          res();
+        } else {
+          img.addEventListener('load', res, { once: true });
+          img.addEventListener('error', res, { once: true });
+        }
+      })));
+    }
+
+    drawCoverImage(img, x, y, w, h, radius = 0) {
+      const ctx = this.ctx;
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const boxRatio = w / Math.max(1, h);
+      const imgRatio = iw / Math.max(1, ih);
+      let sx = 0, sy = 0, sw = iw, sh = ih;
+      if (imgRatio > boxRatio) {
+        sw = ih * boxRatio;
+        sx = (iw - sw) / 2;
+      } else {
+        sh = iw / boxRatio;
+        sy = (ih - sh) / 2;
+      }
+      ctx.save();
+      if (radius > 0) {
+        this.rr(x, y, w, h, radius);
+        ctx.clip();
+      } else {
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      ctx.restore();
+      return { sx, sy, sw, sh, dx: x, dy: y, dw: w, dh: h };
     }
 
     rr(x, y, w, h, r) {
@@ -1791,45 +1858,74 @@
       ctx.font = `700 22px ${MONO_FONT}`; ctx.fillStyle = '#94A3B8'; ctx.textBaseline = 'middle';
       ctx.fillText(d.fileName || 'SKILL.md — Agares Motion Studio', mx + 32, my + 28);
 
-      const rows = [
-        '01  name: agares-motion-skill',
-        '02  engine: deterministic-canvas-60fps',
-        '03  aspect_ratio: 16:9 | 9:16',
-        '04  safe_zone: auto-avoid-douyin-hud',
-        '05  highlight_rule: "只改这一行就能一键换全片风格"',
-        '06  export_format: alpha-webm / png (-16 LUFS)',
-      ];
-      const targetRow = 4;
-      const rowY0 = my + 125, rowStep = isP ? 112 : 96;
-      rows.forEach((ln, i) => {
-        const ry = rowY0 + i * rowStep;
-        ctx.font = `700 ${isP ? 26 : 30}px ${MONO_FONT}`;
-        ctx.fillStyle = i === targetRow ? '#FFFFFF' : '#64748B';
-        ctx.fillText(ln, mx + 44, ry, mw - 88);
-      });
-
+      const shotImg = this.getUploadedImage(d);
       const hudP = easeOutExpo((localT - 0.35) / 0.45);
-      const hx = mx + 28, hy = rowY0 + targetRow * rowStep - 40, hw = mw - 56, hh = 80;
+      let hx, hy, hw, hh;
+      if (shotImg) {
+        const bodyX = mx + 8, bodyY = my + 60, bodyW = mw - 16, bodyH = mh - 68;
+        this.drawCoverImage(shotImg, bodyX, bodyY, bodyW, bodyH, 12);
+        // Subtle dim outside focal HUD target
+        ctx.save();
+        ctx.fillStyle = `rgba(9, 14, 26, ${0.28 * hudP})`;
+        ctx.fillRect(bodyX, bodyY, bodyW, bodyH);
+        ctx.restore();
+        const fx = Math.max(0.18, Math.min(0.82, Number(d.focusX ?? 0.50)));
+        const fy = Math.max(0.22, Math.min(0.78, Number(d.focusY ?? 0.46)));
+        hw = Math.round(bodyW * 0.44);
+        hh = Math.round(bodyH * 0.24);
+        hx = Math.round(bodyX + bodyW * fx - hw / 2);
+        hy = Math.round(bodyY + bodyH * fy - hh / 2);
+        // Crisp un-dimmed cutout of focal area
+        ctx.save();
+        this.rr(hx, hy, hw, hh, 12);
+        ctx.clip();
+        this.drawCoverImage(shotImg, bodyX, bodyY, bodyW, bodyH, 0);
+        ctx.restore();
+      } else {
+        const rows = [
+          '01  name: agares-motion-skill',
+          '02  engine: deterministic-canvas-60fps',
+          '03  aspect_ratio: 16:9 | 9:16',
+          '04  safe_zone: auto-avoid-douyin-hud',
+          '05  highlight_rule: "只改这一行就能一键换全片风格"',
+          '06  export_format: alpha-webm / png (-16 LUFS)',
+        ];
+        const targetRow = 4;
+        const rowY0 = my + 125, rowStep = isP ? 112 : 96;
+        rows.forEach((ln, i) => {
+          const ry = rowY0 + i * rowStep;
+          ctx.font = `700 ${isP ? 26 : 30}px ${MONO_FONT}`;
+          ctx.fillStyle = i === targetRow ? '#FFFFFF' : '#64748B';
+          ctx.fillText(ln, mx + 44, ry, mw - 88);
+        });
+        hx = mx + 28; hy = rowY0 + targetRow * rowStep - 40; hw = mw - 56; hh = 80;
+      }
+
       ctx.save();
       ctx.globalAlpha = hudP;
       this.rr(hx, hy, hw, hh, 12);
-      ctx.fillStyle = 'rgba(56,189,248,0.14)'; ctx.fill();
+      ctx.fillStyle = shotImg ? 'rgba(56,189,248,0.08)' : 'rgba(56,189,248,0.14)'; ctx.fill();
       ctx.lineWidth = 4; ctx.strokeStyle = '#38BDF8'; ctx.stroke();
 
       ctx.fillStyle = '#FACC15';
       ctx.fillRect(hx - 4, hy - 4, 18, 5);
       ctx.fillRect(hx + hw - 14, hy + hh - 1, 18, 5);
 
-      const tipX = isP ? mx + 40 : mx + mw - 560;
-      const tipY = hy - (isP ? 195 : 175);
+      const tipW = isP ? mw - 80 : 520;
+      const tipX = isP ? mx + 40 : Math.max(mx + 24, Math.min(mx + mw - tipW - 24, hx + hw - tipW + 40));
+      const tipY = hy > my + 240 ? hy - (isP ? 185 : 165) : hy + hh + 34;
       ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(hx + hw * 0.65, hy);
-      ctx.lineTo(hx + hw * 0.65, tipY + 120);
-      ctx.lineTo(tipX + 240, tipY + 120);
+      if (tipY < hy) {
+        ctx.moveTo(hx + hw * 0.62, hy);
+        ctx.lineTo(hx + hw * 0.62, tipY + 130);
+      } else {
+        ctx.moveTo(hx + hw * 0.62, hy + hh);
+        ctx.lineTo(hx + hw * 0.62, tipY);
+      }
       ctx.stroke();
 
-      this.drawSoftShadowCard(tipX, tipY, isP ? mw - 80 : 520, 130, 16, '#091224', '#38BDF8', 3);
+      this.drawSoftShadowCard(tipX, tipY, tipW, 130, 16, '#091224', '#38BDF8', 3);
       ctx.font = `800 22px ${MONO_FONT}`; ctx.fillStyle = '#38BDF8';
       ctx.fillText(d.hudTag || 'HUD · 关键实操点', tipX + 26, tipY + 38);
       ctx.font = `900 32px ${CN_FONT}`; ctx.fillStyle = '#FFFFFF';
@@ -1897,60 +1993,83 @@
       ctx.fillStyle = skin.border;
       ctx.fillRect(cx + padX, titleY + 38, cardW - padX * 2, 2);
 
-      // Evidence lines with highlighter sweep
-      const lines = (Array.isArray(d.lines) && d.lines.length) ? d.lines.slice(0, 4) : [
-        '新增 5 款高频刚需动效组件（全库共 20 款）',
-        '支持一键粘贴 scenes.json 批量连播与整片导出',
-        '内置 9:16 竖屏安全区红线，避开抖音小红书遮挡',
-      ];
-      const hiIdx = Math.max(0, Math.min(lines.length - 1, Number(d.highlightIndex) || 0));
-      const rowY0 = titleY + (isP ? 120 : 106);
-      const rowGap = isP ? 190 : 142;
-
-      lines.forEach((txt, i) => {
-        const ry = rowY0 + i * rowGap;
-        const isHi = i === hiIdx;
-        const rowP = easeOutExpo((localT - 0.25 - i * 0.22) / 0.4);
-        const sweepP = isHi ? easeOutExpo((localT - 0.85) / 0.55) : 0;
-
-        ctx.save();
-        ctx.globalAlpha = rowP;
-        const rowH = isP ? 130 : 102;
-        const rx = cx + padX;
-        const rw = cardW - padX * 2;
-
-        // Subtle card backing
-        this.rr(rx, ry - 20, rw, rowH, 16);
-        ctx.fillStyle = isHi
-          ? (skin.isLight ? 'rgba(255, 233, 73, 0.16)' : 'rgba(250, 204, 21, 0.10)')
-          : (skin.isLight ? '#F8FAFC' : 'rgba(255,255,255,0.03)');
-        ctx.fill();
-
-        // Highlighter brush sweep on focus row
-        if (isHi && sweepP > 0.01) {
-          this.rr(rx, ry - 20, rw * sweepP, rowH, 16);
-          ctx.fillStyle = skin.hlBg;
-          ctx.globalAlpha = rowP * (skin.isLight ? 0.78 : 0.90);
+      // Evidence lines or real uploaded webpage screenshot with highlighter sweep
+      const shotImgEv = this.getUploadedImage(d);
+      if (shotImgEv) {
+        const imgX = cx + padX;
+        const imgY = titleY + 58;
+        const imgW = cardW - padX * 2;
+        const imgH = cardH - (imgY - cy) - 34;
+        this.drawCoverImage(shotImgEv, imgX, imgY, imgW, imgH, 14);
+        const sweepP = easeOutExpo((localT - 0.65) / 0.55);
+        if (sweepP > 0.01) {
+          const fy = Math.max(0.2, Math.min(0.8, Number(d.focusY ?? 0.45)));
+          const bandH = Math.round(imgH * 0.18);
+          const bandY = Math.round(imgY + imgH * fy - bandH / 2);
+          ctx.save();
+          this.rr(imgX + 12, bandY, (imgW - 24) * sweepP, bandH, 10);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.36)';
           ctx.fill();
-          ctx.globalAlpha = rowP;
-
-          // Left accent marker bar
-          this.rr(rx, ry - 20, 10, rowH, 5);
-          ctx.fillStyle = skin.accent;
-          ctx.fill();
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#FACC15';
+          ctx.stroke();
+          ctx.restore();
         }
+      } else {
+        const lines = (Array.isArray(d.lines) && d.lines.length) ? d.lines.slice(0, 4) : [
+          '新增 5 款高频刚需动效组件（全库共 20 款）',
+          '支持一键粘贴 scenes.json 批量连播与整片导出',
+          '内置 9:16 竖屏安全区红线，避开抖音小红书遮挡',
+        ];
+        const hiIdx = Math.max(0, Math.min(lines.length - 1, Number(d.highlightIndex) || 0));
+        const rowY0 = titleY + (isP ? 120 : 106);
+        const rowGap = isP ? 190 : 142;
 
-        // Index badge
-        ctx.font = `900 ${isP ? 26 : 24}px ${MONO_FONT}`;
-        ctx.fillStyle = isHi && sweepP > 0.35 ? skin.hlText : skin.accent;
-        ctx.fillText(`0${i + 1}`, rx + 26, ry + rowH / 2 - 20);
+        lines.forEach((txt, i) => {
+          const ry = rowY0 + i * rowGap;
+          const isHi = i === hiIdx;
+          const rowP = easeOutExpo((localT - 0.25 - i * 0.22) / 0.4);
+          const sweepP = isHi ? easeOutExpo((localT - 0.85) / 0.55) : 0;
 
-        // Text
-        ctx.font = `${isHi ? 900 : 700} ${isP ? 32 : 34}px ${CN_FONT}`;
-        ctx.fillStyle = isHi && sweepP > 0.35 ? skin.hlText : (isHi ? skin.ink : skin.muted);
-        ctx.fillText(String(txt), rx + 84, ry + rowH / 2 - 20, rw - 110);
-        ctx.restore();
-      });
+          ctx.save();
+          ctx.globalAlpha = rowP;
+          const rowH = isP ? 130 : 102;
+          const rx = cx + padX;
+          const rw = cardW - padX * 2;
+
+          // Subtle card backing
+          this.rr(rx, ry - 20, rw, rowH, 16);
+          ctx.fillStyle = isHi
+            ? (skin.isLight ? 'rgba(255, 233, 73, 0.16)' : 'rgba(250, 204, 21, 0.10)')
+            : (skin.isLight ? '#F8FAFC' : 'rgba(255,255,255,0.03)');
+          ctx.fill();
+
+          // Highlighter brush sweep on focus row
+          if (isHi && sweepP > 0.01) {
+            this.rr(rx, ry - 20, rw * sweepP, rowH, 16);
+            ctx.fillStyle = skin.hlBg;
+            ctx.globalAlpha = rowP * (skin.isLight ? 0.78 : 0.90);
+            ctx.fill();
+            ctx.globalAlpha = rowP;
+
+            // Left accent marker bar
+            this.rr(rx, ry - 20, 10, rowH, 5);
+            ctx.fillStyle = skin.accent;
+            ctx.fill();
+          }
+
+          // Index badge
+          ctx.font = `900 ${isP ? 26 : 24}px ${MONO_FONT}`;
+          ctx.fillStyle = isHi && sweepP > 0.35 ? skin.hlText : skin.accent;
+          ctx.fillText(`0${i + 1}`, rx + 26, ry + rowH / 2 - 20);
+
+          // Text
+          ctx.font = `${isHi ? 900 : 700} ${isP ? 32 : 34}px ${CN_FONT}`;
+          ctx.fillStyle = isHi && sweepP > 0.35 ? skin.hlText : (isHi ? skin.ink : skin.muted);
+          ctx.fillText(String(txt), rx + 84, ry + rowH / 2 - 20, rw - 110);
+          ctx.restore();
+        });
+      }
 
       // Official verified stamp slamming onto bottom-right
       const stP = easeOutBack((localT - 1.45) / 0.38);
@@ -2848,34 +2967,64 @@
       ctx.fillText(d.sourceUrl || 'agares-motion-skill / assets / engine.js', cx + 32, cy + 31, cw - 64);
 
       const pad = isP ? 36 : 56;
-      ctx.font = `900 ${isP ? 34 : 38}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
-      ctx.fillText(d.docTitle || 'Alpha 透明导出关键参数', cx + pad, cy + 114, cw - pad * 2);
-
-      const lines = (Array.isArray(d.snippetLines) && d.snippetLines.length ? d.snippetLines : [
-        'const stream = canvas.captureStream(30);',
-        'transparentBg: true, // 开启 Alpha 透明通道直出',
-        'const mime = "video/webm;codecs=vp9";',
-        'saveAs(`${name}_alpha.webm`); // 拖进剪映免抠像',
-      ]).slice(0, 4);
-      const focusIdx = Math.max(0, Math.min(lines.length - 1, Number(d.focusLineIndex ?? 1)));
+      const shotImgMag = this.getUploadedImage(d);
       const boxP = easeOutExpo((localT - 0.35) / 0.45);
+      let focusRect = { x: cx + pad, y: cy + 190, w: cw - pad * 2, h: 86 };
+      let coverMeta = null;
+      const fx = Math.max(0.18, Math.min(0.82, Number(d.focusX ?? 0.46)));
+      const fy = Math.max(0.20, Math.min(0.80, Number(d.focusY ?? 0.40)));
 
-      const y0 = cy + 190, step = isP ? 128 : 108;
-      let focusRect = { x: cx + pad, y: y0, w: cw - pad * 2, h: 86 };
-      lines.forEach((ln, i) => {
-        const ry = y0 + i * step;
-        const isF = i === focusIdx;
-        if (isF) focusRect = { x: cx + pad - 10, y: ry - 42, w: cw - pad * 2 + 20, h: 84 };
+      if (shotImgMag) {
+        const imgX = cx + 16, imgY = cy + 72, imgW = cw - 32, imgH = ch - 88;
+        coverMeta = this.drawCoverImage(shotImgMag, imgX, imgY, imgW, imgH, 12);
+        // Subtle cinematic vignette outside focus rectangle
         ctx.save();
-        ctx.globalAlpha = isF ? 1 : (1 - 0.52 * boxP);
-        this.rr(cx + pad, ry - 36, cw - pad * 2, 72, 12);
-        ctx.fillStyle = isF ? 'rgba(239,68,68,0.10)' : skin.bgAlt;
-        ctx.fill();
-        ctx.font = `${isF ? 800 : 600} ${isP ? 24 : 28}px ${MONO_FONT}`;
-        ctx.fillStyle = isF ? skin.ink : skin.muted;
-        ctx.fillText(`0${i + 1}  ${ln}`, cx + pad + 22, ry, cw - pad * 2 - 44);
+        ctx.fillStyle = `rgba(9, 12, 20, ${0.34 * boxP})`;
+        ctx.fillRect(imgX, imgY, imgW, imgH);
         ctx.restore();
-      });
+
+        const fw = Math.round(imgW * 0.38);
+        const fh = Math.round(imgH * 0.24);
+        focusRect = {
+          x: Math.round(imgX + imgW * fx - fw / 2),
+          y: Math.round(imgY + imgH * fy - fh / 2),
+          w: fw,
+          h: fh,
+        };
+        // Un-dimmed sharp focal crop inside red rectangle
+        ctx.save();
+        this.rr(focusRect.x, focusRect.y, focusRect.w, focusRect.h, 12);
+        ctx.clip();
+        this.drawCoverImage(shotImgMag, imgX, imgY, imgW, imgH, 0);
+        ctx.restore();
+      } else {
+        ctx.font = `900 ${isP ? 34 : 38}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
+        ctx.fillText(d.docTitle || 'Alpha 透明导出关键参数', cx + pad, cy + 114, cw - pad * 2);
+
+        const lines = (Array.isArray(d.snippetLines) && d.snippetLines.length ? d.snippetLines : [
+          'const stream = canvas.captureStream(30);',
+          'transparentBg: true, // 开启 Alpha 透明通道直出',
+          'const mime = "video/webm;codecs=vp9";',
+          'saveAs(`${name}_alpha.webm`); // 拖进剪映免抠像',
+        ]).slice(0, 4);
+        const focusIdx = Math.max(0, Math.min(lines.length - 1, Number(d.focusLineIndex ?? 1)));
+
+        const y0 = cy + 190, step = isP ? 128 : 108;
+        lines.forEach((ln, i) => {
+          const ry = y0 + i * step;
+          const isF = i === focusIdx;
+          if (isF) focusRect = { x: cx + pad - 10, y: ry - 42, w: cw - pad * 2 + 20, h: 84 };
+          ctx.save();
+          ctx.globalAlpha = isF ? 1 : (1 - 0.52 * boxP);
+          this.rr(cx + pad, ry - 36, cw - pad * 2, 72, 12);
+          ctx.fillStyle = isF ? 'rgba(239,68,68,0.10)' : skin.bgAlt;
+          ctx.fill();
+          ctx.font = `${isF ? 800 : 600} ${isP ? 24 : 28}px ${MONO_FONT}`;
+          ctx.fillStyle = isF ? skin.ink : skin.muted;
+          ctx.fillText(`0${i + 1}  ${ln}`, cx + pad + 22, ry, cw - pad * 2 - 44);
+          ctx.restore();
+        });
+      }
 
       if (boxP > 0.02) {
         ctx.save();
@@ -2891,7 +3040,7 @@
       if (magP > 0.01) {
         const mx = isP ? cx + cw * 0.5 : cx + cw - 290;
         const my = isP ? cy + ch - 210 : cy + ch - 190;
-        const R = isP ? 155 : 165;
+        const R = isP ? 155 : 170;
 
         ctx.save();
         ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 4;
@@ -2911,7 +3060,7 @@
         ctx.fillStyle = '#EF4444'; ctx.fill();
         ctx.restore();
 
-        ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 28;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 28;
         ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2);
         ctx.fillStyle = skin.isLight ? '#FFFFFF' : '#0B1220'; ctx.fill();
         ctx.lineWidth = 8; ctx.strokeStyle = '#EF4444'; ctx.stroke();
@@ -2919,13 +3068,41 @@
         ctx.shadowBlur = 0;
         ctx.save();
         ctx.beginPath(); ctx.arc(0, 0, R - 6, 0, Math.PI * 2); ctx.clip();
-        this.rr(-R + 18, -56, R * 2 - 36, 34, 8);
-        ctx.fillStyle = '#EF4444'; ctx.fill();
-        ctx.textAlign = 'center';
-        ctx.font = `900 18px ${MONO_FONT}`; ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(d.lensTag || '2.2× 局部锁定', 0, -39);
-        ctx.font = `900 26px ${CN_FONT}`; ctx.fillStyle = skin.ink;
-        ctx.fillText(d.lensNote || '透明背景直出免抠像', 0, 22, R * 1.75);
+        if (shotImgMag && coverMeta) {
+          // Real 2.2x optical magnification of the actual focal pixel crop!
+          const zoomFactor = 2.2;
+          const srcFocusX = coverMeta.sx + coverMeta.sw * fx;
+          const srcFocusY = coverMeta.sy + coverMeta.sh * fy;
+          const sampleW = (R * 2) / zoomFactor * (coverMeta.sw / coverMeta.dw);
+          const sampleH = (R * 2) / zoomFactor * (coverMeta.sh / coverMeta.dh);
+          ctx.drawImage(
+            shotImgMag,
+            srcFocusX - sampleW / 2, srcFocusY - sampleH / 2, sampleW, sampleH,
+            -R, -R, R * 2, R * 2
+          );
+          // Subtle top glass reflection + bottom readable label strip
+          const glassG = ctx.createLinearGradient(-R, -R, R * 0.4, 0);
+          glassG.addColorStop(0, 'rgba(255,255,255,0.22)');
+          glassG.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = glassG;
+          ctx.fillRect(-R, -R, R * 2, R);
+
+          ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+          ctx.fillRect(-R, R - 82, R * 2, 86);
+          ctx.textAlign = 'center';
+          ctx.font = `900 17px ${MONO_FONT}`; ctx.fillStyle = '#FACC15';
+          ctx.fillText(d.lensTag || '2.2× 实拍细节放大', 0, R - 56, R * 1.15);
+          ctx.font = `800 18px ${CN_FONT}`; ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(d.lensNote || '真实界面局部锁定', 0, R - 32, R * 1.05);
+        } else {
+          this.rr(-R + 18, -56, R * 2 - 36, 34, 8);
+          ctx.fillStyle = '#EF4444'; ctx.fill();
+          ctx.textAlign = 'center';
+          ctx.font = `900 18px ${MONO_FONT}`; ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(d.lensTag || '2.2× 局部锁定', 0, -39);
+          ctx.font = `900 26px ${CN_FONT}`; ctx.fillStyle = skin.ink;
+          ctx.fillText(d.lensNote || '透明背景直出免抠像', 0, 22, R * 1.75);
+        }
         ctx.restore();
         ctx.restore();
       }
@@ -3241,22 +3418,32 @@
           ctx.fillStyle = dc; ctx.fill();
         });
 
-        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        this.rr(28, 76, 200, 38, 8);
-        ctx.fillStyle = col; ctx.fill();
-        ctx.font = `900 20px ${CN_FONT}`; ctx.fillStyle = skin.isLight && !isCenter ? '#FFFFFF' : '#090B10';
-        ctx.fillText(sc.badge || '', 44, 95, 168);
+        const shotImgTri = isCenter ? this.getUploadedImage(d) : null;
+        if (shotImgTri) {
+          this.drawCoverImage(shotImgTri, 12, 58, cw - 24, ch - 134, 12);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          this.rr(16, ch - 68, cw - 32, 52, 10);
+          ctx.fillStyle = skin.bgAlt; ctx.fill();
+          ctx.font = `800 22px ${CN_FONT}`; ctx.fillStyle = skin.ink;
+          ctx.fillText(sc.title || '产品真机实拍画面', 32, ch - 42, cw - 64);
+        } else {
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          this.rr(28, 76, 200, 38, 8);
+          ctx.fillStyle = col; ctx.fill();
+          ctx.font = `900 20px ${CN_FONT}`; ctx.fillStyle = skin.isLight && !isCenter ? '#FFFFFF' : '#090B10';
+          ctx.fillText(sc.badge || '', 44, 95, 168);
 
-        ctx.font = `900 ${isCenter ? 42 : 34}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
-        ctx.fillText(sc.title || '', 28, 162, cw - 56);
+          ctx.font = `900 ${isCenter ? 42 : 34}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
+          ctx.fillText(sc.title || '', 28, 162, cw - 56);
 
-        ctx.font = `900 ${isCenter ? 56 : 44}px ${MONO_FONT}`; ctx.fillStyle = col;
-        ctx.fillText(sc.metric || '', 28, ch * 0.56, cw - 56);
+          ctx.font = `900 ${isCenter ? 56 : 44}px ${MONO_FONT}`; ctx.fillStyle = col;
+          ctx.fillText(sc.metric || '', 28, ch * 0.56, cw - 56);
 
-        this.rr(28, ch - 98, cw - 56, 56, 12);
-        ctx.fillStyle = skin.bgAlt; ctx.fill();
-        ctx.font = `700 22px ${CN_FONT}`; ctx.fillStyle = skin.muted;
-        ctx.fillText(sc.desc || '', 46, ch - 70, cw - 92);
+          this.rr(28, ch - 98, cw - 56, 56, 12);
+          ctx.fillStyle = skin.bgAlt; ctx.fill();
+          ctx.font = `700 22px ${CN_FONT}`; ctx.fillStyle = skin.muted;
+          ctx.fillText(sc.desc || '', 46, ch - 70, cw - 92);
+        }
         ctx.restore();
       });
       ctx.textAlign = 'left';
@@ -3991,6 +4178,7 @@
 
       const totalFrames = Math.max(1, Math.round(this.totalDuration * fps));
       try {
+        await this.preloadProjectImages();
         if (onStatus) {
           const alphaTip = prevTransparent ? '（MP4 自动铺回世界观底色；需透明请用 WebM）' : '';
           onStatus(`正在离线编码 H.264 MP4（0% · 共 ${totalFrames} 帧）${alphaTip}...`);
