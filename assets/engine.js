@@ -2310,7 +2310,7 @@
       ctx.fillStyle = skin.muted;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(d.author || '— 10号暖橙极客 · 实测复盘', bx + boxW - padX, by + boxH - 58);
+      ctx.fillText(d.author || '— Agares极客 · 实测复盘', bx + boxW - padX, by + boxH - 58);
       ctx.restore();
     }
 
