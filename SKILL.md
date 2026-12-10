@@ -1,13 +1,14 @@
 ---
 name: agares-motion-skill
 description: >-
-  Agares Motion Studio (v4.0) — 口播去 AI 味体检 + 36 high-density Canvas2D
-  motion-graphics components across 4 visual worldviews, offline H.264 MP4
-  encoding with voiceover audio & SRT auto-beat sync, Alpha transparent WebM/PNG
-  export for Jianying/CapCut overlay, and scenes.json batch import.
+  Agares Motion Studio (v5.1.1) — 口播去 AI 味体检 + 36 high-density Canvas2D
+  motion-graphics components across 4 visual worldviews, real screenshot 2.2x
+  optical magnifier, zero-royalty WebAudio cinema Foley SFX mixed into offline
+  H.264 MP4, proportional multi-scene timeline with full Ctrl+Z undo, Alpha
+  transparent WebM/PNG export for Jianying/CapCut overlay, and scenes.json batch import.
 ---
 
-# Agares Motion Studio（`agares-motion-skill` v4.0）
+# Agares Motion Studio（`agares-motion-skill` v5.1.1）
 
 纯静态零依赖 Canvas2D 动效工作台与 AI 分镜 Skill，打通 **口播去 AI 味体检（`checker.html`）→ 36 款高密度组件（`#01`～`#36`）与 4 套世界观 → 离线 H.264 MP4（含配音 MP3/WAV 混音与 SRT 自动切幕）+ Alpha 透明底 WebM 双格式直出**。
 

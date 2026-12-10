@@ -558,14 +558,20 @@
       if (!sub) return;
       const hl = String(sc.subtitleHighlight || '').trim();
       const alpha = clamp01(localT / 0.14) * clamp01((dur - localT) / 0.14);
-      const fSize = isP ? 42 : 34;
+      let fSize = isP ? 42 : 34;
       const centerX = isP ? W * 0.48 : W * 0.5;
       const y = isP ? H - 270 : H - 68;
+      const padX = 26, padY = 14;
+      const maxTextW = Math.max(240, W - 140 - padX * 2);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = `800 ${fSize}px ${CN_FONT}`;
-      const tw = ctx.measureText(sub).width;
-      const padX = 26, padY = 14;
+      let tw = ctx.measureText(sub).width;
+      if (tw > maxTextW) {
+        fSize = Math.max(18, Math.floor(fSize * (maxTextW / tw)));
+        ctx.font = `800 ${fSize}px ${CN_FONT}`;
+        tw = ctx.measureText(sub).width;
+      }
       const bw = Math.min(W - 140, tw + padX * 2);
       const bh = fSize + padY * 2;
       this.rr(centerX - bw / 2, y - bh / 2, bw, bh, 14);
@@ -4215,8 +4221,9 @@
           setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         }
         const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+        const alphaNotice = prevTransparent ? ' · 注：MP4 不含透明通道，已按世界观底色输出（需透明贴片请点导出透明 WebM）' : '';
         if (onStatus) {
-          onStatus(`导出完成：${filename}（${sizeMB} MB · ${hasAudio ? audioLabel : '静音画面'}）${audioNote}`);
+          onStatus(`导出完成：${filename}（${sizeMB} MB · ${hasAudio ? audioLabel : '静音画面'}）${audioNote}${alphaNotice}`);
         }
         return { blob, filename, hasAudio, audioLabel, sfxPreset: exportSfxPreset, frames: totalFrames, sizeBytes: blob.size };
       } catch (err) {

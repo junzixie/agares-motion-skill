@@ -25,6 +25,9 @@
   let shotFocusX = 0.46;
   let shotFocusY = 0.40;
   let sfxPreset = 'subtle'; // 'subtle' | 'cinema' | 'off'
+  let isExportingVideo = false;
+  let lastUndoInputEl = null;
+  let lastUndoInputTs = 0;
   const AUTOSAVE_KEY = 'agares_studio_autosave_v5';
   const undoStack = [];
   let autosaveTimer = null;
@@ -38,23 +41,40 @@
   }
 
   function pushUndo() {
+    lastUndoInputEl = null;
+    lastUndoInputTs = 0;
     undoStack.push({
       mode,
       activeCompId,
       activeAspect,
       activeSkin,
       transparentBg,
+      sfxPreset,
+      uploadedScreenshotUrl,
+      uploadedScreenshotName,
+      shotFocusX,
+      shotFocusY,
       activeSceneIdx,
       importedProject: importedProject ? clone(importedProject) : null,
       activeCompData: compState[activeCompId] ? clone(compState[activeCompId]) : null,
     });
-    if (undoStack.length > 25) undoStack.shift();
+    if (undoStack.length > 30) undoStack.shift();
     updateUndoUI();
+  }
+
+  function pushUndoBurst(el) {
+    const now = Date.now();
+    if (el !== lastUndoInputEl || (now - lastUndoInputTs) > 900) {
+      pushUndo();
+    }
+    lastUndoInputEl = el;
+    lastUndoInputTs = now;
   }
 
   function scheduleAutosave() {
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(() => {
+      const badge = $('autosaveBadge');
       try {
         const payload = {
           v: 5,
@@ -74,9 +94,14 @@
           savedAt: Date.now(),
         };
         localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(payload));
-        const badge = $('autosaveBadge');
-        if (badge) badge.textContent = '草稿已自动保存';
-      } catch {}
+        if (badge) {
+          badge.textContent = uploadedAudioBuffer
+            ? '文字草稿已保存（配音刷新后需重导）'
+            : '草稿已自动保存';
+        }
+      } catch {
+        if (badge) badge.textContent = '截图较大未存缓存，请点右下角保存工程 .json';
+      }
     }, 240);
   }
 
@@ -320,6 +345,7 @@
         <div class="comp-desc">${c.desc}</div>
       `;
       btn.onclick = () => {
+        pushUndo();
         mode = 'single';
         activeCompId = c.id;
         activeSkin = c.defaultSkin || activeSkin;
@@ -356,9 +382,11 @@
         const sw2 = sk.swatch2 ? `<span class="swatch" style="background:${sk.swatch2}"></span>` : '';
         btn.innerHTML = `<span class="swatch-pair"><span class="swatch" style="background:${sk.swatch}"></span>${sw2}</span><span>${sk.name}</span>`;
         btn.onclick = () => {
+          pushUndo();
           activeSkin = sk.id;
           renderSkinPicker();
           engine.setSkin(sk.id);
+          scheduleAutosave();
           setStatus(`已切换视觉世界观：${sk.name}`);
         };
         grid.appendChild(btn);
@@ -387,7 +415,7 @@
     if (!isArea) el.type = 'text';
     else el.rows = 3;
     el.value = obj[key] ?? '';
-    el.oninput = () => { obj[key] = el.value; syncEngine(false); };
+    el.oninput = () => { pushUndoBurst(el); obj[key] = el.value; syncEngine(false); };
     return el;
   }
 
@@ -396,7 +424,7 @@
     el.type = 'number';
     el.min = min; el.max = max; el.step = step;
     el.value = obj[key] ?? 0;
-    el.oninput = () => { obj[key] = Number(el.value); syncEngine(false); };
+    el.oninput = () => { pushUndoBurst(el); obj[key] = Number(el.value); syncEngine(false); };
     return el;
   }
 
@@ -405,6 +433,7 @@
     el.rows = Math.min(5, maxCount);
     el.value = (obj[key] || []).join('\n');
     el.oninput = () => {
+      pushUndoBurst(el);
       obj[key] = el.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, maxCount);
       syncEngine(false);
     };
@@ -1006,6 +1035,10 @@
         transparentBtn.textContent = transparentBg ? '🏁 透明底：开' : '🏁 透明底：关';
         transparentBtn.classList.toggle('is-on', transparentBg);
       }
+      const expWebmBtn = $('exportBtn');
+      if (expWebmBtn) {
+        expWebmBtn.textContent = transparentBg ? '导出透明 WebM (Alpha)' : '导出透明 WebM (自动开Alpha)';
+      }
       updateSpecPill();
     };
 
@@ -1047,22 +1080,50 @@
       return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4]) / 1000;
     }
 
+    function wordSafeTitle(str, maxLen = 18) {
+      const s = String(str || '').trim();
+      if (!s) return '';
+      const firstClause = s.split(/\s+/)[0] || s;
+      if (firstClause.length <= maxLen) return firstClause;
+      let cut = s.slice(0, maxLen);
+      // Avoid slicing in the middle of an ASCII word/version like Chrome, Canvas2D, H.264, SRT
+      if (/[A-Za-z0-9.]$/.test(cut) && /^[A-Za-z0-9.]/.test(s.slice(maxLen))) {
+        const tailMatch = s.slice(maxLen).match(/^[A-Za-z0-9._+-]{1,8}/);
+        if (tailMatch && (cut.length + tailMatch[0].length) <= maxLen + 6) {
+          cut += tailMatch[0];
+        } else {
+          cut = cut.replace(/\s*[A-Za-z0-9._+-]+$/, '').trim() || cut;
+        }
+      }
+      return cut;
+    }
+
+    function cleanSpokenSubtitle(raw) {
+      return String(raw || '')
+        .replace(/[，。！？、；：“”‘’（）!?;:]+/g, ' ')
+        .replace(/,(?!\d)/g, ' ')
+        .replace(/\.(?![0-9A-Za-z])/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function buildScenesFromSubtitleCues(cues, titleText) {
-      const slotCycle = ['01', '24', '25', '35', '29', '20'];
+      const slotCycle = ['01', '24', '25', '35', '29', '20', '08', '16', '22', '32'];
       const picked = [];
-      const maxCues = Math.min(8, Math.max(1, cues.length));
+      const maxCues = Math.min(60, Math.max(1, cues.length));
       for (let i = 0; i < maxCues; i++) {
         const cue = cues[i];
         const compId = slotCycle[i % slotCycle.length];
         const base = clone(compState[compId]);
-        const cleanText = String(cue.text || '').replace(/[，。！？、；：""''（）,.!?;:]+/g, ' ').replace(/\s+/g, ' ').trim();
-        base.subtitle = cleanText.slice(0, 26);
+        const cleanText = cleanSpokenSubtitle(cue.text);
+        base.subtitle = cleanText;
         const words = cleanText.split(' ').filter((w) => w.length >= 2);
-        base.subtitleHighlight = (words[0] || cleanText.slice(0, 4)).slice(0, 5);
-        base.duration = Math.max(1.8, Math.min(5.5, Number(cue.duration) || 3.6));
-        if (base.title !== undefined) base.title = cleanText.slice(0, 14) || base.title;
-        if (base.heading !== undefined) base.heading = cleanText.slice(0, 14) || base.heading;
-        if (base.headline !== undefined) base.headline = cleanText.slice(0, 14) || base.headline;
+        base.subtitleHighlight = wordSafeTitle(words[0] || cleanText, 6);
+        base.duration = Math.max(1.8, Math.min(6.0, Number(cue.duration) || 3.6));
+        const headTitle = wordSafeTitle(cleanText, 18);
+        if (base.title !== undefined) base.title = headTitle || base.title;
+        if (base.heading !== undefined) base.heading = headTitle || base.heading;
+        if (base.headline !== undefined) base.headline = headTitle || base.headline;
         picked.push(base);
       }
       return {
@@ -1085,23 +1146,28 @@
           const [sStr, eStr] = lines[timeIdx].split('-->');
           const start = parseSrtTime(sStr);
           const end = parseSrtTime(eStr);
-          const text = lines.slice(timeIdx + 1).join(' ').trim();
+          const text = lines.slice(timeIdx + 1).filter((ln) => !/^\d+$/.test(ln) && !ln.includes('-->')).join(' ').trim();
           if (text) rawCues.push({ start, end, duration: Math.max(1.8, end - start), text });
         }
       }
       if (!rawCues.length) {
-        const plainLines = String(srtText || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s.length >= 4);
-        plainLines.forEach((ln) => rawCues.push({ duration: Math.max(2.2, Math.min(4.6, ln.length / 4.2)), text: ln }));
+        const plainLines = String(srtText || '')
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 2 && !/^\d+$/.test(s) && !/\d+:\d+:\d+[,.]\d+\s*-->/.test(s));
+        plainLines.forEach((ln) => rawCues.push({ duration: Math.max(2.2, Math.min(5.0, ln.length / 4.2)), text: ln }));
       }
-      if (!rawCues.length) throw new Error('未解析出有效字幕条目，请检查 SRT 或逐行文本格式');
-      // Merge short consecutive cues into 3-6 visual beats when too many cues exist
+      if (!rawCues.length) throw new Error('该字幕文件内没有有效台词文本，请检查 SRT 或逐行文案内容');
+      // Only merge very short (<1.6s) adjacent cues when total count exceeds 24, never discard lines
       const grouped = [];
-      const targetBeats = Math.min(6, Math.max(2, Math.ceil(rawCues.length / 2)));
-      const stride = Math.max(1, Math.ceil(rawCues.length / targetBeats));
-      for (let i = 0; i < rawCues.length; i += stride) {
-        const slice = rawCues.slice(i, i + stride);
-        const dur = slice.reduce((acc, x) => acc + x.duration, 0);
-        grouped.push({ duration: dur, text: slice.map((x) => x.text).join(' ') });
+      for (const c of rawCues) {
+        const prev = grouped[grouped.length - 1];
+        if (rawCues.length > 18 && prev && prev.duration < 1.9 && (prev.text.length + c.text.length) <= 28) {
+          prev.duration += c.duration;
+          prev.text = `${prev.text} ${c.text}`;
+        } else {
+          grouped.push({ duration: c.duration, text: c.text });
+        }
       }
       return buildScenesFromSubtitleCues(grouped, (fileName || 'SRT_字幕自动配镜').replace(/\.[^.]+$/, ''));
     }
@@ -1166,6 +1232,7 @@
     });
 
     const applyUploadedScreenshot = (dataUrl, name, autoJump = true) => {
+      pushUndo();
       uploadedScreenshotUrl = dataUrl || '';
       uploadedScreenshotName = name || '产品实拍图';
       if (autoJump && mode === 'single' && !SHOT_COMPAT_IDS.includes(activeCompId)) {
@@ -1198,6 +1265,7 @@
     }
     if ($('clearShotBtn')) {
       $('clearShotBtn').onclick = () => {
+        pushUndo();
         uploadedScreenshotUrl = '';
         uploadedScreenshotName = '';
         syncShotUI();
@@ -1222,6 +1290,48 @@
     if ($('focusXRange')) $('focusXRange').oninput = updateFocusFromSliders;
     if ($('focusYRange')) $('focusYRange').oninput = updateFocusFromSliders;
 
+    const importAudioFile = async (file) => {
+      setStatus(`正在解码配音文件：${file.name}...`);
+      const arr = await file.arrayBuffer();
+      const AC = global.AudioContext || global.webkitAudioContext;
+      const actx = new AC();
+      try {
+        uploadedAudioBuffer = await actx.decodeAudioData(arr.slice(0));
+      } finally {
+        actx.close().catch(() => {});
+      }
+      if (uploadedAudioUrl) URL.revokeObjectURL(uploadedAudioUrl);
+      uploadedAudioUrl = URL.createObjectURL(file);
+      if (uploadedAudioEl) { uploadedAudioEl.pause(); }
+      uploadedAudioEl = new Audio(uploadedAudioUrl);
+      uploadedAudioName = file.name;
+      updateAudioUI();
+      scheduleAutosave();
+      setStatus(`配音已就绪：${file.name}（${uploadedAudioBuffer.duration.toFixed(1)}s），预览与导出 MP4 自动混音（注：刷新页面后需重新导入音频）`);
+    };
+
+    const importSrtFile = async (file) => {
+      const txt = await file.text();
+      pushUndo();
+      const proj = parseSrtToScenes(txt, file.name);
+      importScenesJson(proj);
+      setStatus(`已根据字幕 ${file.name} 自动切出 ${proj.scenes.length} 幕动效并串联预览！`);
+    };
+
+    const importProjectFile = async (file) => {
+      const txt = await file.text();
+      pushUndo();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(txt);
+      } catch {
+        throw new Error('文件内容不是有效的 JSON 工程格式');
+      }
+      if (parsed && parsed.sfxPreset) { sfxPreset = parsed.sfxPreset; syncSfxUI(); }
+      importScenesJson(parsed);
+      setStatus(`已恢复工程文件：${file.name}（共 ${parsed.scenes ? parsed.scenes.length : 1} 幕）`);
+    };
+
     const stageWrap = document.querySelector('.stage-wrap');
     if (stageWrap) {
       stageWrap.addEventListener('dragover', (ev) => {
@@ -1233,13 +1343,36 @@
         ev.preventDefault();
         stageWrap.classList.remove('is-dragover');
         const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-        if (file && file.type && file.type.startsWith('image/')) {
+        if (!file) return;
+        const fname = (file.name || '').toLowerCase();
+        const ftype = (file.type || '').toLowerCase();
+        if (ftype.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(fname)) {
           try {
             const url = await compressImageFile(file);
             applyUploadedScreenshot(url, file.name, true);
           } catch (err) {
             setStatus(`拖入图片失败：${err.message}`);
           }
+        } else if (ftype.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(fname)) {
+          try {
+            await importAudioFile(file);
+          } catch {
+            setStatus('拖入配音失败：无法识别该音频文件，请换用标准 MP3 或 WAV 格式');
+          }
+        } else if (/\.(srt|txt)$/i.test(fname)) {
+          try {
+            await importSrtFile(file);
+          } catch (err) {
+            setStatus(`拖入字幕失败：${err.message}`);
+          }
+        } else if (/\.json$/i.test(fname)) {
+          try {
+            await importProjectFile(file);
+          } catch (err) {
+            setStatus(`拖入工程失败：${err.message}`);
+          }
+        } else {
+          setStatus(`暂不支持「${file.name}」格式（支持直接拖入 PNG/JPG 截图、MP3/WAV 配音、SRT 字幕或 .json 工程）`);
         }
       });
     }
@@ -1266,21 +1399,9 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
-          setStatus(`正在解码配音文件：${file.name}...`);
-          const arr = await file.arrayBuffer();
-          const AC = global.AudioContext || global.webkitAudioContext;
-          const actx = new AC();
-          uploadedAudioBuffer = await actx.decodeAudioData(arr.slice(0));
-          actx.close().catch(() => {});
-          if (uploadedAudioUrl) URL.revokeObjectURL(uploadedAudioUrl);
-          uploadedAudioUrl = URL.createObjectURL(file);
-          if (uploadedAudioEl) { uploadedAudioEl.pause(); }
-          uploadedAudioEl = new Audio(uploadedAudioUrl);
-          uploadedAudioName = file.name;
-          updateAudioUI();
-          setStatus(`配音已就绪：${file.name}（${uploadedAudioBuffer.duration.toFixed(1)}s），预览与 MP4 导出均已绑定`);
-        } catch (err) {
-          setStatus(`配音解码失败：${err.message}`);
+          await importAudioFile(file);
+        } catch {
+          setStatus('配音导入失败：无法识别该音频文件，请换用标准 MP3 或 WAV 格式配音');
         } finally {
           e.target.value = '';
         }
@@ -1294,6 +1415,7 @@
         uploadedAudioBuffer = null;
         uploadedAudioName = '';
         updateAudioUI();
+        scheduleAutosave();
         setStatus('已移除导入配音');
       };
     }
@@ -1304,10 +1426,7 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
-          const txt = await file.text();
-          const proj = parseSrtToScenes(txt, file.name);
-          importScenesJson(proj);
-          setStatus(`已根据字幕 ${file.name} 自动切出 ${proj.scenes.length} 幕动效并串联预览！`);
+          await importSrtFile(file);
         } catch (err) {
           setStatus(`SRT 导入失败：${err.message}`);
         } finally {
@@ -1326,14 +1445,16 @@
     }
 
     $('modeSingleBtn').onclick = () => {
+      pushUndo();
       mode = 'single'; updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
     };
     $('modeReelBtn').onclick = () => {
+      pushUndo();
       mode = 'reel'; updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
       setStatus('已切换至 5 幕整片连播模式');
     };
 
-    $('arSelect').onchange = (e) => { activeAspect = e.target.value; syncEngine(false); setStatus(`已切换画幅：${activeAspect}`); };
+    $('arSelect').onchange = (e) => { pushUndo(); activeAspect = e.target.value; syncEngine(false); setStatus(`已切换画幅：${activeAspect}`); };
     $('playBtn').onclick = () => {
       engine.playing = !engine.playing;
       $('playBtn').textContent = engine.playing ? '⏸ 暂停' : '▶ 播放';
@@ -1398,6 +1519,14 @@
       activeAspect = snap.activeAspect;
       activeSkin = snap.activeSkin;
       transparentBg = snap.transparentBg;
+      if (snap.sfxPreset) { sfxPreset = snap.sfxPreset; syncSfxUI(); }
+      if (snap.uploadedScreenshotUrl !== undefined) {
+        uploadedScreenshotUrl = snap.uploadedScreenshotUrl;
+        uploadedScreenshotName = snap.uploadedScreenshotName || '';
+        if (typeof snap.shotFocusX === 'number') shotFocusX = snap.shotFocusX;
+        if (typeof snap.shotFocusY === 'number') shotFocusY = snap.shotFocusY;
+        syncShotUI();
+      }
       activeSceneIdx = snap.activeSceneIdx;
       importedProject = snap.importedProject;
       if (snap.activeCompData) compState[activeCompId] = snap.activeCompData;
@@ -1432,6 +1561,7 @@
     });
     if (transparentBtn) {
       transparentBtn.onclick = () => {
+        pushUndo();
         transparentBg = !transparentBg;
         syncTransparentUI();
         setStatus(transparentBg
@@ -1516,25 +1646,54 @@
     }
     if ($('applyJsonBtn')) {
       $('applyJsonBtn').onclick = () => {
+        const raw = $('jsonModalInput').value.trim();
+        if (!raw) {
+          $('jsonModalErr').textContent = '请先粘贴 JSON 内容，或点击左下角「填入 5 幕示例 JSON」体验';
+          return;
+        }
         try {
-          importScenesJson($('jsonModalInput').value.trim());
+          const parsed = JSON.parse(raw);
+          pushUndo();
+          importScenesJson(parsed);
           closeModal();
         } catch (err) {
-          $('jsonModalErr').textContent = `解析失败：${err.message}`;
+          const isSyntax = err instanceof SyntaxError;
+          $('jsonModalErr').textContent = isSyntax
+            ? 'JSON 格式不完整（请检查括号、引号或末尾多余逗号，也可点左下角填入示例对照）'
+            : `导入失败：${err.message}`;
         }
       };
     }
 
     $('resetBtn').onclick = () => {
+      pushUndo();
+      if (mode === 'imported' || mode === 'reel') {
+        if (importedProject && importedProject.scenes && importedProject.scenes[activeSceneIdx]) {
+          const curType = importedProject.scenes[activeSceneIdx].type;
+          const meta = catalog.components.find((c) => c.type === curType) || getComp(activeCompId);
+          importedProject.scenes[activeSceneIdx] = clone(meta.defaultData);
+          renderInspectorForm(); syncEngine(false);
+          setStatus(`已恢复第 ${activeSceneIdx + 1} 幕默认内容（可点 ↶ 撤销 或按 Ctrl+Z 找回）`);
+          return;
+        }
+      }
       const comp = getComp(activeCompId);
       compState[comp.id] = clone(comp.defaultData);
-      renderInspectorForm(); syncEngine(true); setStatus(`已恢复组件 #${comp.id} 默认示例`);
+      renderInspectorForm(); syncEngine(true);
+      setStatus(`已恢复组件 #${comp.id} 默认示例（可点 ↶ 撤销 或按 Ctrl+Z 找回刚才的修改）`);
+    };
+
+    const setExportButtonsDisabled = (disabled) => {
+      isExportingVideo = disabled;
+      if ($('exportMp4Btn')) $('exportMp4Btn').disabled = disabled;
+      if ($('exportBtn')) $('exportBtn').disabled = disabled;
     };
 
     const exportMp4Btn = $('exportMp4Btn');
     if (exportMp4Btn) {
       exportMp4Btn.onclick = async () => {
-        exportMp4Btn.disabled = true;
+        if (isExportingVideo) return;
+        setExportButtonsDisabled(true);
         try {
           const name = mode === 'imported'
             ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
@@ -1543,18 +1702,29 @@
         } catch (err) {
           setStatus(err.message);
         } finally {
-          exportMp4Btn.disabled = false;
+          setExportButtonsDisabled(false);
         }
       };
     }
 
     $('exportBtn').onclick = async () => {
+      if (isExportingVideo) return;
+      setExportButtonsDisabled(true);
+      const autoTurnedOnAlpha = !transparentBg;
+      if (autoTurnedOnAlpha) {
+        transparentBg = true;
+        syncTransparentUI();
+      }
       try {
         const name = mode === 'imported'
           ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
           : (mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`);
         await engine.exportWebM(name, setStatus);
-      } catch (err) { setStatus(err.message); }
+      } catch (err) {
+        setStatus(err.message);
+      } finally {
+        setExportButtonsDisabled(false);
+      }
     };
 
     const exportPngBtn = $('exportPngBtn');
@@ -1613,12 +1783,7 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
-          const txt = await file.text();
-          pushUndo();
-          const parsed = JSON.parse(txt);
-          if (parsed && parsed.sfxPreset) { sfxPreset = parsed.sfxPreset; syncSfxUI(); }
-          importScenesJson(parsed);
-          setStatus(`已恢复工程文件：${file.name}（共 ${parsed.scenes ? parsed.scenes.length : 1} 幕）`);
+          await importProjectFile(file);
         } catch (err) {
           setStatus(`工程文件读取失败：${err.message}`);
         } finally {

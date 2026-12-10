@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>口播去 AI 味体检 + 一键送入动效配片 · Agares Motion Studio</title>
+  <title>口播去 AI 味体检 + 一键送入动效配片 · Agares Motion Studio v5.1.1</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314161a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='900' font-size='18' fill='%23ff8a3d'%3EA%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #f5f4f0;
@@ -38,12 +39,13 @@
     .topbar-in {
       max-width: 1180px;
       margin: 0 auto;
-      padding: 0 24px;
-      height: 56px;
+      padding: 8px 24px;
+      min-height: 56px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 8px 16px;
     }
     .brand {
       display: inline-flex;
@@ -66,10 +68,17 @@
     }
     .nav {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 20px;
+      gap: 6px 16px;
       font-size: 14px;
       color: var(--muted);
+    }
+    .nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      white-space: nowrap;
     }
     .nav a:hover { color: var(--ink); }
     .nav a.active { color: var(--accent); font-weight: 500; }
@@ -131,11 +140,16 @@
 
     .grid {
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
       gap: 28px;
       align-items: start;
     }
-    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 880px) {
+      .grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+      .topbar-in, .wrap { padding-left: 16px; padding-right: 16px; }
+      .send-row { grid-template-columns: 1fr; }
+      button, select, textarea { font-size: 16px; }
+    }
 
     .pane {
       background: var(--surface);
@@ -145,13 +159,15 @@
       flex-direction: column;
       gap: 14px;
     }
-    label {
+      label {
       font-size: 13px;
       font-weight: 500;
       color: var(--muted);
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 4px 8px;
     }
     textarea {
       width: 100%;
@@ -169,6 +185,9 @@
     textarea:focus { border-color: var(--accent); background: #ffffff; }
     #draftInput { min-height: 230px; }
     #refInput { min-height: 82px; font-size: 14px; }
+    @media (max-width: 880px) {
+      #draftInput, #refInput { font-size: 16px; }
+    }
 
     .score-head {
       display: flex;
@@ -195,6 +214,7 @@
     .badge.PASS { background: var(--pass); }
     .badge.WARN { background: var(--warn); }
     .badge.NEEDS_FIX { background: var(--fix); }
+    .badge.EMPTY { background: #6b7280; }
     .meta-row {
       display: flex;
       gap: 16px;
@@ -378,6 +398,24 @@
     }
 
     function runAudit(text, refText, tier) {
+      if (!text.trim()) {
+        return {
+          isEmpty: true,
+          score: 0,
+          status: 'EMPTY',
+          charCount: 0,
+          estSeconds: 0,
+          clicheTotal: 0,
+          longSentences: [],
+          longestLen: 0,
+          matchedOpen: '',
+          fillerTotal: 0,
+          overlaps: [],
+          durWarn: true,
+          durMsg: '待输入口播稿正文',
+          issues: ['稿件正文为空'],
+        };
+      }
       let score = 100;
       const issues = [];
       let clicheTotal = 0;
@@ -468,14 +506,21 @@
       const tier = document.getElementById('tierSelect').value;
       const res = runAudit(draft, ref, tier);
       lastAudit = res;
-      document.getElementById('scoreNum').textContent = res.score;
+      document.getElementById('scoreNum').textContent = res.isEmpty ? '—' : res.score;
       const badge = document.getElementById('statusBadge');
-      badge.textContent = res.status;
+      badge.textContent = res.isEmpty ? '待输入' : res.status;
       badge.className = `badge ${res.status}`;
       document.getElementById('wordCount').textContent = `${res.charCount} 词`;
       document.getElementById('estSec').textContent = `预估 ${res.estSeconds}s`;
 
-      const rows = [
+      const rows = res.isEmpty ? [
+        ['1. AI 味禁用词', '请先粘贴或载入口播稿', false],
+        ['2. 口播呼吸句长', '待检测（建议单句 <= 45 字）', false],
+        ['3. 黄金 3 秒开场', '待检测（拒绝大家好等套话）', false],
+        ['4. 口头禅密度', '待检测（阈值 <= 6 次）', false],
+        ['5. 16 字来源查重', '可选粘贴参考原文查重', true],
+        ['6. 目标口播时长', res.durMsg, false]
+      ] : [
         ['1. AI 味禁用词', res.clicheTotal ? `命中 ${res.clicheTotal} 处` : '未发现禁用词', !res.clicheTotal],
         ['2. 口播呼吸句长', res.longSentences.length ? `超 45 字 ${res.longSentences.length} 句（最长 ${res.longestLen} 字）` : `通过（最长 ${res.longestLen} 字）`, res.longSentences.length === 0],
         ['3. 黄金 3 秒开场', res.matchedOpen ? `命中套话「${res.matchedOpen}」` : '无寒暄套话', !res.matchedOpen],
@@ -500,7 +545,10 @@
 
     document.getElementById('copyPromptBtn').addEventListener('click', async () => {
       const draft = document.getElementById('draftInput').value.trim();
-      if (!draft) return;
+      if (!draft) {
+        document.getElementById('copyToast').textContent = '请先粘贴口播稿，或点击上方「载入 AI 味反例」后再复制改写指令。';
+        return;
+      }
       const diag = lastAudit && lastAudit.issues.length ? lastAudit.issues.map((it, i) => `${i + 1}. ${it}`).join('\n') : '当前稿件已接近达标，请再精修得更口语抓人。';
       const prompt = `你是一位短视频口播编导。以下稿件本地体检仅得 ${lastAudit.score} 分（${lastAudit.status}）：\n${diag}\n\n请按硬要求重写成 90 分以上人话口播稿：前 3 秒直接抛结论/数字；一句一行 15-28 字；严禁“然而/赋能/重塑/综上所述/王炸”。\n\n原稿：\n${draft}`;
       try {
@@ -518,9 +566,28 @@
         document.getElementById('copyToast').textContent = '请先输入口播稿或点右上角载入范例。';
         return;
       }
-      const scenes = sents.slice(0, 6).map((s) => ({
+      // Split overly long multi-clause sentences into natural subtitle beats without losing any line
+      const beats = [];
+      for (const s of sents) {
+        if (s.length > 26 && /[，；：,;:]/.test(s)) {
+          const parts = s.split(/[，；：,;:]+/).map((p) => p.trim()).filter(Boolean);
+          let buf = '';
+          for (const p of parts) {
+            if (buf && (buf.length + p.length + 1) > 26) {
+              beats.push(buf);
+              buf = p;
+            } else {
+              buf = buf ? `${buf} ${p}` : p;
+            }
+          }
+          if (buf) beats.push(buf);
+        } else {
+          beats.push(s);
+        }
+      }
+      const scenes = beats.map((s) => ({
         text: s,
-        duration: Math.max(2.4, Math.min(4.8, Math.round((s.length / 4.2) * 10) / 10)),
+        duration: Math.max(2.2, Math.min(5.2, Math.round((s.length / 4.2) * 10) / 10)),
       }));
       const payload = {
         title: `口播配片_${scenes.length}幕`,

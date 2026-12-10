@@ -4,7 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>Agares Motion Studio v5.1 · 36 款动效 · 实拍截图放大镜 · 离线 MP4</title>
+  <title>Agares Motion Studio v5.1.1 · 36 款动效 · 实拍截图放大镜 · 离线 MP4</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314161a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='900' font-size='18' fill='%23ff8a3d'%3EA%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="assets/studio.css" />
 </head>
 <body>
@@ -12,16 +13,21 @@
     <a class="brand" href="index.html">
       <span class="brand-mark" aria-hidden="true">A</span>
       <span>Agares Motion Studio</span>
-      <span class="brand-sub">v5.1 · 实拍截图贴图 / 电影拟音 / 比例时间轴 / 离线 MP4</span>
+      <span class="brand-sub">v5.1.1 · 实拍截图贴图 / 电影拟音 / 比例时间轴 / 离线 MP4</span>
     </a>
 
-    <div class="top-links">
+    <nav class="top-links" aria-label="主导航">
       <a href="index.html">组件展厅 (36)</a>
       <a href="checker.html">口播去 AI 味体检</a>
       <a href="https://github.com/junzixie/ui-craft" target="_blank" rel="noopener">ui-craft 前端 Skill ↗</a>
-      <a href="catalog.json" target="_blank">catalog.json</a>
-      <a href="SKILL.md" target="_blank">SKILL.md</a>
-    </div>
+      <details class="dev-menu">
+        <summary>开发者 / AI ▾</summary>
+        <div class="dev-menu-pop">
+          <a href="SKILL.md" target="_blank">SKILL.md 调用规范</a>
+          <a href="catalog.json" target="_blank">catalog.json 组件表</a>
+        </div>
+      </details>
+    </nav>
   </header>
 
   <main id="view-motion" class="view active">
@@ -114,8 +120,8 @@
             <button type="button" id="clearShotBtn" class="btn-secondary" hidden>清除截图</button>
           </div>
           <input id="shotFileInput" type="file" accept="image/*" hidden />
-          <div id="shotStatusLine" style="font-size:11.5px;color:#8b95a7;line-height:1.45">
-            支持直接把软件/网页截图拖进中间画布，自动套入 2.2× 放大镜与 3D 窗口
+          <div id="shotStatusLine" style="font-size:12px;color:#8b95a7;line-height:1.5">
+            支持把软件截图、配音 MP3、字幕 SRT 或工程 .json 直接拖进中间画布自动识别
           </div>
           <div id="focusSlidersWrap" class="grid-2" hidden>
             <div class="field">

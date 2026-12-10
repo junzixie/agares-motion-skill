@@ -1,13 +1,13 @@
-# Agares Motion Studio（`agares-motion-skill` v5.1）
+# Agares Motion Studio（`agares-motion-skill` v5.1.1）
 
 **口播去 AI 味体检 + 36 款高视觉密度 Canvas2D 动效 + 上传/拖拽真实产品截图进 2.2× 光学放大镜与 3D 窗口 + 可视化多幕比例时间轴 + 零版权 WebAudio 电影级拟音 SFX（帧级同步混入 H.264 MP4）+ 配音/SRT 双向联动 + 工程存档 + Alpha 透明底 WebM + AI Agent Skill** —— 纯静态零服务器成本，打开浏览器即可完成从口播质检到有声成片与剪映字幕导出的完整闭环。
 
 - **在线组件展厅（36 款动效）**：https://junzixie.github.io/agares-motion-skill/
 - **口播去 AI 味体检 → 一键切幕送入配片**：https://junzixie.github.io/agares-motion-skill/checker.html
-- **在线 Studio v5.1 工作台（实拍截图放大镜 / 比例时间轴 / 电影拟音 / 离线 MP4 / 剪映 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
+- **在线 Studio v5.1.1 工作台（实拍截图放大镜 / 比例时间轴 / 电影拟音 / 离线 MP4 / 剪映 SRT）**：https://junzixie.github.io/agares-motion-skill/studio.html
 - **机器可读组件目录**：https://junzixie.github.io/agares-motion-skill/catalog.json
 - **Skill 入口文档**：[SKILL.md](SKILL.md) · **零门槛提示词**：[QUICK_PROMPTS.md](QUICK_PROMPTS.md)
-- **姊妹开源项目（前端去 AI 味 + 14 项实机体检 + 实时 Token 实验室）**：[junzixie/ui-craft](https://github.com/junzixie/ui-craft)
+- **姊妹开源项目（前端去 AI 味 + 20 项实机体检 + 实时 Token 实验室）**：[junzixie/ui-craft](https://github.com/junzixie/ui-craft)
 
 <p align="center">
   <a href="https://junzixie.github.io/agares-motion-skill/studio.html?id=24"><img src="./docs/studio-v51-magnifier.png" width="100%" alt="Agares Motion Studio v5.1 上传真实产品截图与 2.2x 像素级光学放大镜"></a>
