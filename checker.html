@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>口播去 AI 味体检 + 一键送入动效配片 · Agares Motion Studio v5.1.1</title>
+  <title>口播去 AI 味体检 + 对比分享卡 + 直通 Studio 逐词配镜 · Agares Motion Studio v5.3</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314161a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='900' font-size='18' fill='%23ff8a3d'%3EA%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -265,6 +265,43 @@
       gap: 8px;
     }
     .toast { font-size: 13px; color: var(--pass); min-height: 20px; }
+    .card-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(15, 18, 25, 0.72);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .card-modal-backdrop[hidden] { display: none; }
+    .card-modal-box {
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 18px 20px;
+      width: min(520px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .card-modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-modal-head h3 { margin: 0; font-size: 16px; }
+    .share-card-preview {
+      width: 100%;
+      max-height: 62vh;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0b0e14;
+    }
   </style>
 </head>
 <body>
@@ -328,9 +365,14 @@
               <option value="cyber-terminal">极客终端（深炭 / 荧光青）</option>
             </select>
           </div>
-          <button type="button" class="btn-accent" id="sendToStudioBtn" style="padding:11px 16px;font-size:14px">
-            一键切幕 → 送入 Studio 自动配片并导出 MP4 →
-          </button>
+          <div class="send-row">
+            <button type="button" class="btn-accent" id="sendToStudioBtn" style="padding:11px 14px;font-size:13.5px">
+              🚀 带字幕直通 Studio 配镜 →
+            </button>
+            <button type="button" class="btn-dark" id="genShareCardBtn" style="padding:11px 14px;font-size:13.5px">
+              🖼️ 生成改稿对比分享卡 PNG
+            </button>
+          </div>
           <div class="toast" id="copyToast" role="status" aria-live="polite"></div>
         </div>
       </div>
@@ -362,6 +404,20 @@
     </section>
   </main>
 
+  <div id="shareCardModal" class="card-modal-backdrop" hidden aria-hidden="true">
+    <div class="card-modal-box" role="dialog" aria-modal="true" aria-labelledby="shareCardModalTitle">
+      <div class="card-modal-head">
+        <h3 id="shareCardModalTitle">🖼️ 改稿对比分享卡 PNG（离线本地渲染）</h3>
+        <button type="button" id="closeShareCardBtn" aria-label="关闭">✕</button>
+      </div>
+      <img id="shareCardImg" class="share-card-preview" alt="口播去 AI 味改稿对比分享卡" />
+      <div class="send-row">
+        <button type="button" class="btn-accent" id="downloadShareCardBtn">⬇️ 下载高清分享卡 PNG</button>
+        <button type="button" id="closeShareCardBtn2">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const AI_CLICHES = [
       '然而','因此','此外','综上所述','总而言之','毫无疑问','显而易见','与此同时',
@@ -388,7 +444,12 @@
 三分钟走完一遍，成片直接就能发抖音和小红书。`;
 
     function escapeHtml(s) {
-      return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
     function normalizeText(s) {
       return s.replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, '').toLowerCase();
@@ -500,12 +561,17 @@
     }
 
     let lastAudit = null;
+    let baselineSnapshot = null;
+    let lastCardDataUrl = '';
     function update() {
       const draft = document.getElementById('draftInput').value;
       const ref = document.getElementById('refInput').value;
       const tier = document.getElementById('tierSelect').value;
       const res = runAudit(draft, ref, tier);
       lastAudit = res;
+      if (!res.isEmpty && (!baselineSnapshot || res.score < baselineSnapshot.audit.score)) {
+        baselineSnapshot = { text: draft, audit: res };
+      }
       document.getElementById('scoreNum').textContent = res.isEmpty ? '—' : res.score;
       const badge = document.getElementById('statusBadge');
       badge.textContent = res.isEmpty ? '待输入' : res.status;
@@ -530,8 +596,8 @@
       ];
       document.getElementById('checkList').innerHTML = rows.map(([label, val, ok]) => `
         <div class="check-row">
-          <span class="check-k">${label}</span>
-          <span class="${ok ? 'tag-ok' : 'tag-warn'}">${val}</span>
+          <span class="check-k">${escapeHtml(label)}</span>
+          <span class="${ok ? 'tag-ok' : 'tag-warn'}">${escapeHtml(val)}</span>
         </div>
       `).join('');
       document.getElementById('highlightPreview').innerHTML = renderHighlight(draft, res);
@@ -593,11 +659,180 @@
         title: `口播配片_${scenes.length}幕`,
         aspectRatio: document.getElementById('sendAspect').value,
         skin: document.getElementById('sendSkin').value,
+        karaokeMode: 'karaoke',
         scenes,
       };
       localStorage.setItem('agares_pending_scenes', JSON.stringify(payload));
       location.href = 'studio.html?from=checker';
     });
+
+    function wrapCanvasLines(ctx, text, maxW, maxLines) {
+      const lines = [];
+      let cur = '';
+      for (const ch of String(text || '').replace(/\s+/g, ' ').trim()) {
+        if (ctx.measureText(cur + ch).width > maxW) {
+          lines.push(cur);
+          cur = ch;
+          if (lines.length >= maxLines) break;
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur && lines.length < maxLines) lines.push(cur);
+      return lines;
+    }
+
+    function renderComparisonCardPng() {
+      const curText = document.getElementById('draftInput').value.trim();
+      const curAudit = lastAudit || runAudit(curText, document.getElementById('refInput').value, document.getElementById('tierSelect').value);
+      const tier = document.getElementById('tierSelect').value;
+      const hasLowerBase = baselineSnapshot && baselineSnapshot.audit && baselineSnapshot.audit.score < curAudit.score;
+      const beforeText = hasLowerBase ? baselineSnapshot.text : SAMPLE_BAD;
+      const beforeAudit = hasLowerBase ? baselineSnapshot.audit : runAudit(SAMPLE_BAD, '', tier);
+
+      const W = 1080, H = 1350;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d');
+      const font = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+      const mono = 'ui-monospace, Menlo, Consolas, monospace';
+
+      const rr = (x, y, w, h, r) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      };
+
+      // Deep editorial obsidian background + warm orange glow
+      ctx.fillStyle = '#090C12';
+      ctx.fillRect(0, 0, W, H);
+      const g = ctx.createRadialGradient(W * 0.8, H * 0.14, 30, W * 0.8, H * 0.14, 620);
+      g.addColorStop(0, 'rgba(255, 138, 61, 0.22)');
+      g.addColorStop(1, 'rgba(9, 12, 18, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      // Header badge + Title
+      rr(64, 58, 356, 44, 999);
+      ctx.fillStyle = 'rgba(255, 138, 61, 0.18)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 138, 61, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#FF9B54';
+      ctx.font = `700 22px ${font}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText('AGARES 去 AI 味体检 · 改稿对比', 86, 80);
+
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = `900 54px ${font}`;
+      ctx.fillText('口播去 AI 味实测成绩单', 64, 152);
+
+      // Score delta showcase bar
+      rr(64, 206, W - 128, 206, 22);
+      ctx.fillStyle = '#131824';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = `700 24px ${font}`;
+      ctx.fillText(hasLowerBase ? '改稿前（原稿）' : '典型 AI 味反例', 110, 254);
+      ctx.fillStyle = '#F87171';
+      ctx.font = `900 88px ${mono}`;
+      ctx.fillText(String(beforeAudit.score), 110, 336);
+      ctx.font = `700 24px ${mono}`;
+      ctx.fillText(beforeAudit.status, 274, 348);
+
+      ctx.fillStyle = '#FF8A3D';
+      ctx.font = `900 62px ${font}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('→', W / 2, 326);
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = `700 24px ${font}`;
+      ctx.fillText('当前定稿（体检通过）', 620, 254);
+      ctx.fillStyle = curAudit.status === 'PASS' ? '#4ADE80' : '#FACC15';
+      ctx.font = `900 88px ${mono}`;
+      ctx.fillText(String(curAudit.score), 620, 336);
+      ctx.font = `700 24px ${mono}`;
+      ctx.fillText(curAudit.status, 800, 348);
+
+      // Before card
+      rr(64, 444, W - 128, 300, 20);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#FCA5A5';
+      ctx.font = `800 26px ${font}`;
+      ctx.fillText(`✕ 改造前病灶：AI 味词 ${beforeAudit.clicheTotal} 处 · 超长句 ${beforeAudit.longSentences.length} 句`, 96, 492);
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = `500 26px ${font}`;
+      const bLines = wrapCanvasLines(ctx, beforeText, W - 196, 4);
+      bLines.forEach((ln, idx) => ctx.fillText(ln, 96, 548 + idx * 44));
+
+      // After card
+      rr(64, 774, W - 128, 370, 20);
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.09)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34, 197, 94, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#86EFAC';
+      ctx.font = `800 26px ${font}`;
+      ctx.fillText(`✓ 改造后人话版：禁用词 ${curAudit.clicheTotal} 处 · 约 ${curAudit.estSeconds}s · 气口顺畅`, 96, 822);
+      ctx.fillStyle = '#F8FAFC';
+      ctx.font = `600 28px ${font}`;
+      const aLines = wrapCanvasLines(ctx, curText, W - 196, 5);
+      aLines.forEach((ln, idx) => ctx.fillText(ln, 96, 882 + idx * 48));
+
+      // Footer branding
+      ctx.fillStyle = '#64748B';
+      ctx.font = `600 22px ${font}`;
+      ctx.fillText('开源免费 · 零 API 费 · 100% 浏览器本地离线体检与出片', 64, 1218);
+      ctx.fillStyle = '#FF9B54';
+      ctx.font = `700 24px ${mono}`;
+      ctx.fillText('github.com/junzixie/agares-motion-skill', 64, 1264);
+
+      return cv.toDataURL('image/png');
+    }
+
+    const shareCardModal = document.getElementById('shareCardModal');
+    const closeShareCard = () => {
+      if (!shareCardModal) return;
+      shareCardModal.hidden = true;
+      shareCardModal.setAttribute('aria-hidden', 'true');
+    };
+    document.getElementById('genShareCardBtn').addEventListener('click', () => {
+      const draft = document.getElementById('draftInput').value.trim();
+      if (!draft) {
+        document.getElementById('copyToast').textContent = '请先粘贴口播稿或点击上方样例，再生成改稿对比分享卡。';
+        return;
+      }
+      lastCardDataUrl = renderComparisonCardPng();
+      document.getElementById('shareCardImg').src = lastCardDataUrl;
+      shareCardModal.hidden = false;
+      shareCardModal.setAttribute('aria-hidden', 'false');
+      document.getElementById('copyToast').textContent = '✓ 已本地渲染 1080×1350 高清改稿对比分享卡 PNG！';
+    });
+    document.getElementById('downloadShareCardBtn').addEventListener('click', () => {
+      if (!lastCardDataUrl) return;
+      const a = document.createElement('a');
+      a.href = lastCardDataUrl;
+      a.download = `agares_humanizer_card_${lastAudit ? lastAudit.score : 100}.png`;
+      a.click();
+    });
+    document.getElementById('closeShareCardBtn').addEventListener('click', closeShareCard);
+    document.getElementById('closeShareCardBtn2').addEventListener('click', closeShareCard);
+    shareCardModal.addEventListener('click', (e) => { if (e.target === shareCardModal) closeShareCard(); });
 
     document.getElementById('draftInput').value = SAMPLE_GOOD;
     update();

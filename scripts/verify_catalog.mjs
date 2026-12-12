@@ -22,7 +22,7 @@ const catalogData = dataCtx.window.WARM_ORANGE_CATALOG;
 
 assert.ok(catalogData && Array.isArray(catalogData.components), 'assets/catalog-data.js must define window.WARM_ORANGE_CATALOG.components');
 assert.equal(catalog.components.length, catalogData.components.length, 'catalog.json and catalog-data.js component counts must match');
-assert.ok(catalog.components.length >= 32 && catalog.components.length <= 36, `Component count ${catalog.components.length} must be in 32..36`);
+assert.ok(catalog.components.length >= 48 && catalog.components.length <= 64, `Component count ${catalog.components.length} must be in 48..64`);
 assert.equal(JSON.stringify(catalog), JSON.stringify(catalogData), 'catalog.json and assets/catalog-data.js must be deeply identical');
 
 // Verify 4 visual worldviews

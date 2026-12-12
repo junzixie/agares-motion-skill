@@ -3,6 +3,11 @@
   'use strict';
 
   const { MotionStageEngine } = global.WarmOrangeEngine;
+  const VoiceBeat = global.AgaresVoiceBeat || null;
+  const PresetsLib = global.AgaresPresets || null;
+  const ScreenZoom = global.AgaresScreenZoom || null;
+  const ShareLink = global.AgaresShareLink || null;
+  const ZipStore = global.AgaresZipStore || null;
 
   let catalog = null;
   let engine = null;
@@ -10,9 +15,22 @@
   let activeCompId = '01';
   let activeAspect = '16:9';
   let activeSkin = 'dark-cinema';
+  let activeBrandAccent = '';
+  let activePresetId = '';
   let activeSlot = '';
   let activeThemeFilter = '';
   let transparentBg = false;
+  let greenScreenBg = false;
+  let karaokeMode = 'karaoke'; // 'karaoke' | 'standard' | 'off'
+  let screenVideoEl = null;
+  let screenVideoUrl = '';
+  let screenVideoName = '';
+  let screenKeyframes = [];
+  let screenLensShape = 'rounded';
+  let screenRecorder = null;
+  let screenRecStream = null;
+  let speechRecognition = null;
+  let lastShareSvg = '';
   let compState = {};
   let importedProject = null;
   let activeSceneIdx = 0;
@@ -20,6 +38,7 @@
   let uploadedAudioEl = null;
   let uploadedAudioName = '';
   let uploadedAudioUrl = '';
+  let voiceBeatAnalysis = null;
   let uploadedScreenshotUrl = '';
   let uploadedScreenshotName = '';
   let shotFocusX = 0.46;
@@ -34,6 +53,28 @@
 
   const $ = (id) => document.getElementById(id);
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function sanitizeHexColor(value) {
+    if (typeof value !== 'string') return '';
+    const s = value.trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toUpperCase() : '';
+  }
+  function sanitizeImageUrl(url) {
+    if (typeof url !== 'string') return '';
+    const s = url.trim();
+    if (!s) return '';
+    if (/^data:image\/(png|jpe?g|webp|gif|bmp);base64,/i.test(s)) return s;
+    if (/^(blob:|https?:\/\/)/i.test(s)) return s;
+    if (/^[./A-Za-z0-9_-][./A-Za-z0-9_\-%]*\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(s)) return s;
+    return '';
+  }
 
   function updateUndoUI() {
     const btn = $('undoBtn');
@@ -48,7 +89,11 @@
       activeCompId,
       activeAspect,
       activeSkin,
+      activeBrandAccent,
+      activePresetId,
       transparentBg,
+      greenScreenBg,
+      karaokeMode,
       sfxPreset,
       uploadedScreenshotUrl,
       uploadedScreenshotName,
@@ -82,7 +127,11 @@
           activeCompId,
           activeAspect,
           activeSkin,
+          activeBrandAccent,
+          activePresetId,
           transparentBg,
+          greenScreenBg,
+          karaokeMode,
           sfxPreset,
           uploadedScreenshotUrl,
           uploadedScreenshotName,
@@ -154,7 +203,7 @@
       blk.title = `#${String(idx + 1).padStart(2, '0')} ${label} (${item.start.toFixed(1)}s–${item.end.toFixed(1)}s)`;
       blk.innerHTML = `
         <div class="tl-block-top"><span>#${String(idx + 1).padStart(2, '0')}</span><span>${item.dur.toFixed(1)}s</span></div>
-        <div class="tl-block-name">${label}</div>
+        <div class="tl-block-name">${escapeHtml(label)}</div>
       `;
       blk.onclick = (ev) => {
         ev.stopPropagation();
@@ -207,8 +256,11 @@
         title: importedProject.title || 'agares_imported_scenes',
         aspectRatio: activeAspect,
         skin: activeSkin,
+        accentColor: activeBrandAccent,
         transparentBg,
-        screenshotUrl: uploadedScreenshotUrl || importedProject.screenshotUrl || '',
+        greenScreenBg,
+        karaokeMode,
+        screenshotUrl: uploadedScreenshotUrl || sanitizeImageUrl(importedProject.screenshotUrl || ''),
         fps: 30,
         scenes: applyShotMeta(importedProject.scenes),
       };
@@ -220,7 +272,10 @@
           title: 'Agares Motion Studio_5幕整片样例',
           aspectRatio: activeAspect,
           skin: activeSkin,
+          accentColor: activeBrandAccent,
           transparentBg,
+          greenScreenBg,
+          karaokeMode,
           fps: 30,
           scenes: reelIds.map((id) => clone(compState[id])),
         };
@@ -229,8 +284,11 @@
         title: importedProject.title || 'Agares Motion Studio_多幕整片',
         aspectRatio: activeAspect,
         skin: activeSkin,
+        accentColor: activeBrandAccent,
         transparentBg,
-        screenshotUrl: uploadedScreenshotUrl || importedProject.screenshotUrl || '',
+        greenScreenBg,
+        karaokeMode,
+        screenshotUrl: uploadedScreenshotUrl || sanitizeImageUrl(importedProject.screenshotUrl || ''),
         fps: 30,
         scenes: applyShotMeta(importedProject.scenes),
       };
@@ -240,7 +298,10 @@
       title: `${comp.id}_${comp.type}`,
       aspectRatio: activeAspect,
       skin: activeSkin,
+      accentColor: activeBrandAccent,
       transparentBg,
+      greenScreenBg,
+      karaokeMode,
       screenshotUrl: uploadedScreenshotUrl || '',
       fps: 30,
       scenes: applyShotMeta([compState[comp.id]]),
@@ -249,8 +310,9 @@
 
   function updateSpecPill() {
     const arDim = activeAspect === '9:16' ? '1080×1920' : '1920×1080';
-    const alphaTag = transparentBg ? ' · 透明 Alpha' : '';
-    $('specPill').textContent = `${activeAspect} · ${arDim} · 30fps · ${engine.totalDuration.toFixed(1)}s${alphaTag}`;
+    const bgTag = transparentBg ? ' · 透明 Alpha' : (greenScreenBg ? ' · 绿幕 #00FF00' : '');
+    const screenTag = screenVideoEl ? ' · Screen Studio 录屏' : '';
+    $('specPill').textContent = `${activeAspect} · ${arDim} · 30fps · ${engine.totalDuration.toFixed(1)}s${bgTag}${screenTag}`;
   }
 
   function syncEngine(resetTime = false) {
@@ -267,6 +329,11 @@
   }
 
   function updateHeader() {
+    if (screenVideoEl) {
+      $('stageEyebrow').textContent = `网页版 Screen Studio · 已添加 ${screenKeyframes.length} 个推镜放大镜焦点`;
+      $('stageTitle').textContent = `${screenVideoName || '本地录屏'}（点击画布添加焦点 · 离线带拟音导出 MP4）`;
+      return;
+    }
     if (mode === 'imported' && importedProject) {
       const n = (importedProject.scenes || []).length;
       $('stageEyebrow').textContent = `已导入 scenes.json（共 ${n} 幕连播）`;
@@ -336,13 +403,13 @@
       btn.innerHTML = `
         <div class="comp-top">
           <div class="comp-badges">
-            <span class="comp-id">#${c.id}</span>
-            <span class="slot-tag slot-${slot}">${slot} 机位</span>
+            <span class="comp-id">#${escapeHtml(c.id)}</span>
+            <span class="slot-tag slot-${escapeHtml(slot)}">${escapeHtml(slot)} 机位</span>
           </div>
-          <span class="comp-group">${c.group}</span>
+          <span class="comp-group">${escapeHtml(c.group)}</span>
         </div>
-        <div class="comp-name">${c.name || c.title}</div>
-        <div class="comp-desc">${c.desc}</div>
+        <div class="comp-name">${escapeHtml(c.name || c.title)}</div>
+        <div class="comp-desc">${escapeHtml(c.desc)}</div>
       `;
       btn.onclick = () => {
         pushUndo();
@@ -379,8 +446,8 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'skin-chip' + (sk.id === activeSkin ? ' active' : '');
-        const sw2 = sk.swatch2 ? `<span class="swatch" style="background:${sk.swatch2}"></span>` : '';
-        btn.innerHTML = `<span class="swatch-pair"><span class="swatch" style="background:${sk.swatch}"></span>${sw2}</span><span>${sk.name}</span>`;
+        const sw2 = sk.swatch2 ? `<span class="swatch" style="background:${escapeHtml(sk.swatch2)}"></span>` : '';
+        btn.innerHTML = `<span class="swatch-pair"><span class="swatch" style="background:${escapeHtml(sk.swatch)}"></span>${sw2}</span><span>${escapeHtml(sk.name)}</span>`;
         btn.onclick = () => {
           pushUndo();
           activeSkin = sk.id;
@@ -486,7 +553,7 @@
         row.style.textAlign = 'left';
         const compMeta = catalog.components.find((c) => c.type === sc.type);
         const label = compMeta ? `${compMeta.name}` : (sc.type || 'unknown');
-        row.innerHTML = `<span>#${String(idx + 1).padStart(2, '0')} · ${label}</span><span>${Number(sc.duration || 4).toFixed(1)}s</span>`;
+        row.innerHTML = `<span>#${String(idx + 1).padStart(2, '0')} · ${escapeHtml(label)}</span><span>${Number(sc.duration || 4).toFixed(1)}s</span>`;
         row.onclick = () => {
           activeSceneIdx = idx;
           renderInspectorForm();
@@ -499,8 +566,7 @@
       headerCard.appendChild(list);
 
       const ops = document.createElement('div');
-      ops.className = 'btn-row';
-      ops.style.marginTop = '8px';
+      ops.className = 'scene-ops-grid';
       const addBtn = document.createElement('button');
       addBtn.type = 'button'; addBtn.className = 'btn-secondary'; addBtn.textContent = '+ 加一幕';
       addBtn.onclick = () => {
@@ -510,6 +576,37 @@
         activeSceneIdx = activeSceneIdx + 1;
         syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
         setStatus(`已新增第 ${activeSceneIdx + 1} 幕（${nextComp.name}）`);
+      };
+      const splitBtn = document.createElement('button');
+      splitBtn.type = 'button'; splitBtn.className = 'btn-secondary'; splitBtn.textContent = '✂️ 拆本幕';
+      splitBtn.disabled = Number(scenes[activeSceneIdx].duration || 4) < 1.6;
+      splitBtn.onclick = () => {
+        if (!VoiceBeat) return;
+        const res = VoiceBeat.splitSceneAt(scenes, activeSceneIdx, 0.5, catalog.components);
+        if (!res) {
+          setStatus('当前幕时长不足 1.6 秒，无法继续拆分');
+          return;
+        }
+        pushUndo();
+        importedProject.scenes = res.scenes;
+        activeSceneIdx = res.activeIndex;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+        setStatus(`已将原幕一分为二（总时长锁定不变，当前共 ${importedProject.scenes.length} 幕）`);
+      };
+      const mergeBtn = document.createElement('button');
+      mergeBtn.type = 'button'; mergeBtn.className = 'btn-secondary';
+      const mergeDir = activeSceneIdx < scenes.length - 1 ? 'next' : 'prev';
+      mergeBtn.textContent = mergeDir === 'next' ? '⇄ 并入下幕' : '⇄ 并入上幕';
+      mergeBtn.disabled = scenes.length <= 1;
+      mergeBtn.onclick = () => {
+        if (!VoiceBeat || scenes.length <= 1) return;
+        const res = VoiceBeat.mergeAdjacentScenes(scenes, activeSceneIdx, mergeDir);
+        if (!res) return;
+        pushUndo();
+        importedProject.scenes = res.scenes;
+        activeSceneIdx = res.activeIndex;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+        setStatus(`已合并相邻两幕并保持音画总时长不变（剩余 ${importedProject.scenes.length} 幕）`);
       };
       const upBtn = document.createElement('button');
       upBtn.type = 'button'; upBtn.className = 'btn-secondary'; upBtn.textContent = '↑ 上移';
@@ -546,7 +643,8 @@
         syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
         setStatus(`已删除该幕，当前剩余 ${scenes.length} 幕`);
       };
-      ops.appendChild(addBtn); ops.appendChild(upBtn); ops.appendChild(downBtn); ops.appendChild(delBtn);
+      ops.appendChild(addBtn); ops.appendChild(splitBtn); ops.appendChild(mergeBtn);
+      ops.appendChild(upBtn); ops.appendChild(downBtn); ops.appendChild(delBtn);
       headerCard.appendChild(ops);
       box.appendChild(headerCard);
 
@@ -980,6 +1078,144 @@
       box.appendChild(r1);
       box.appendChild(makeField('被划掉的旧误区', bindText(d, 'mythText')));
       box.appendChild(makeField('高饱和反杀真结论', bindText(d, 'truthText')));
+    } else if (d.type === 'presenter-pip') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('主讲人署名', bindText(d, 'speakerName')));
+      r1.appendChild(makeField('角标标签', bindText(d, 'roleBadge')));
+      box.appendChild(r1);
+      const r2 = document.createElement('div'); r2.className = 'grid-2';
+      r2.appendChild(makeField('头像字母缩写', bindText(d, 'avatarLabel')));
+      r2.appendChild(makeField('核心主标题', bindText(d, 'headline')));
+      box.appendChild(r2);
+      box.appendChild(makeField('左侧要点（每行 1 条，最多 4 条）', bindLinesArray(d, 'points', 4)));
+    } else if (d.type === 'kinetic-caption-pop') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('顶部标签', bindText(d, 'kicker')));
+      r1.appendChild(makeField('常亮关键词', bindText(d, 'highlightWord')));
+      box.appendChild(r1);
+      box.appendChild(makeField('逐拍弹跳词组（每行 1 词，最多 9 词）', bindLinesArray(d, 'words', 9)));
+      box.appendChild(makeField('底部小注', bindText(d, 'footnote')));
+    } else if (d.type === 'code-diff-morph') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('代码文件名', bindText(d, 'fileName')));
+      r1.appendChild(makeField('右上角标', bindText(d, 'badge')));
+      box.appendChild(r1);
+      box.appendChild(makeField('旧代码（红删行，每行 1 条）', bindLinesArray(d, 'oldLines', 4)));
+      box.appendChild(makeField('新代码（绿增行，每行 1 条）', bindLinesArray(d, 'newLines', 4)));
+      box.appendChild(makeField('底部结论胶囊', bindText(d, 'summaryPill')));
+    } else if (d.type === 'search-prompt-send') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('顶部角标', bindText(d, 'engineBadge')));
+      r1.appendChild(makeField('发送按钮文案', bindText(d, 'sendLabel')));
+      box.appendChild(r1);
+      box.appendChild(makeField('打字机输入提示词', bindText(d, 'promptText')));
+      box.appendChild(makeField('流式输出结论（每行 1 条）', bindLinesArray(d, 'answers', 4)));
+    } else if (d.type === 'agent-steps-live') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('流水线标题', bindText(d, 'agentTitle')));
+      r1.appendChild(makeField('完成态角标', bindText(d, 'statusTag')));
+      box.appendChild(r1);
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.steps || []).forEach((st) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const rTop = document.createElement('div'); rTop.className = 'list-row-inline';
+        const tIn = document.createElement('input'); tIn.type = 'text'; tIn.value = st.tool || '';
+        tIn.oninput = () => { st.tool = tIn.value; syncEngine(false); };
+        const mIn = document.createElement('input'); mIn.type = 'text'; mIn.style.width = '84px'; mIn.value = st.ms || '';
+        mIn.oninput = () => { st.ms = mIn.value; syncEngine(false); };
+        rTop.appendChild(tIn); rTop.appendChild(mIn);
+        const dIn = document.createElement('input'); dIn.type = 'text'; dIn.value = st.desc || '';
+        dIn.oninput = () => { st.desc = dIn.value; syncEngine(false); };
+        card.appendChild(rTop); card.appendChild(dIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('Agent 执行步骤（4 步）', editor));
+    } else if (d.type === 'laptop-phone-showcase') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('主标题', bindText(d, 'title')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('笔记本画面签', bindText(d, 'desktopTag')));
+      r1.appendChild(makeField('手机画面签', bindText(d, 'mobileTag')));
+      box.appendChild(r1);
+      box.appendChild(makeField('底部卖点胶囊（每行 1 个）', bindLinesArray(d, 'pills', 3)));
+    } else if (d.type === 'imessage-thread') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('联系人昵称', bindText(d, 'contactName')));
+      r1.appendChild(makeField('输入态提示', bindText(d, 'statusText')));
+      box.appendChild(r1);
+      box.appendChild(makeField('对方第 1 条消息', bindText(d, 'msg1')));
+      box.appendChild(makeField('我方回复消息', bindText(d, 'msg2')));
+      box.appendChild(makeField('对方反转过稿消息', bindText(d, 'msg3')));
+      box.appendChild(makeField('底部战绩横幅', bindText(d, 'reactionBadge')));
+    } else if (d.type === 'ink-sketch-callout') {
+      box.appendChild(makeField('文档页眉标题', bindText(d, 'docTitle')));
+      box.appendChild(makeField('上文背景句', bindText(d, 'bodyLine1')));
+      box.appendChild(makeField('红圈 + 荧光笔核心金句', bindText(d, 'keyPhrase')));
+      box.appendChild(makeField('下文补充句', bindText(d, 'bodyLine2')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('贴纸印章', bindText(d, 'stickerText')));
+      r1.appendChild(makeField('箭头批注', bindText(d, 'arrowNote')));
+      box.appendChild(r1);
+    } else if (d.type === 'polaroid-fan-stack') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      box.appendChild(makeField('主标题', bindText(d, 'heading')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.cards || []).forEach((c) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const rTop = document.createElement('div'); rTop.className = 'list-row-inline';
+        const gIn = document.createElement('input'); gIn.type = 'text'; gIn.value = c.tag || '';
+        gIn.oninput = () => { c.tag = gIn.value; syncEngine(false); };
+        const mIn = document.createElement('input'); mIn.type = 'text'; mIn.style.width = '110px'; mIn.value = c.metric || '';
+        mIn.oninput = () => { c.metric = mIn.value; syncEngine(false); };
+        rTop.appendChild(gIn); rTop.appendChild(mIn);
+        const tIn = document.createElement('input'); tIn.type = 'text'; tIn.value = c.title || '';
+        tIn.oninput = () => { c.title = tIn.value; syncEngine(false); };
+        card.appendChild(rTop); card.appendChild(tIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('3 张拍立得切片', editor));
+    } else if (d.type === 'social-follow-card') {
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('博主名称', bindText(d, 'authorName')));
+      r1.appendChild(makeField('账号 Handle', bindText(d, 'handle')));
+      box.appendChild(r1);
+      box.appendChild(makeField('推文正文', bindText(d, 'postText')));
+      const r2 = document.createElement('div'); r2.className = 'grid-2';
+      r2.appendChild(makeField('点击前按钮', bindText(d, 'followBefore')));
+      r2.appendChild(makeField('点击后按钮', bindText(d, 'followAfter')));
+      box.appendChild(r2);
+      const r3 = document.createElement('div'); r3.className = 'grid-2';
+      r3.appendChild(makeField('初始点赞数', bindNumber(d, 'likesCount', 0, 9999999, 10)));
+      r3.appendChild(makeField('初始收藏数', bindNumber(d, 'bookmarksCount', 0, 9999999, 10)));
+      box.appendChild(r3);
+    } else if (d.type === 'slot-machine-metric') {
+      box.appendChild(makeField('顶部英文标', bindText(d, 'eyebrow')));
+      const editor = document.createElement('div'); editor.className = 'list-editor';
+      (d.slots || []).forEach((sl) => {
+        const card = document.createElement('div'); card.className = 'list-row';
+        const rTop = document.createElement('div'); rTop.className = 'list-row-inline';
+        const lIn = document.createElement('input'); lIn.type = 'text'; lIn.value = sl.label || '';
+        lIn.oninput = () => { sl.label = lIn.value; syncEngine(false); };
+        const vIn = document.createElement('input'); vIn.type = 'text'; vIn.style.width = '110px'; vIn.value = sl.value || '';
+        vIn.oninput = () => { sl.value = vIn.value; syncEngine(false); };
+        rTop.appendChild(lIn); rTop.appendChild(vIn);
+        const sIn = document.createElement('input'); sIn.type = 'text'; sIn.value = sl.sub || '';
+        sIn.oninput = () => { sl.sub = sIn.value; syncEngine(false); };
+        card.appendChild(rTop); card.appendChild(sIn);
+        editor.appendChild(card);
+      });
+      box.appendChild(makeField('3 列老虎机战绩槽', editor));
+    } else if (d.type === 'cursor-click-tour') {
+      box.appendChild(makeField('窗口标题', bindText(d, 'windowTitle')));
+      const r1 = document.createElement('div'); r1.className = 'grid-2';
+      r1.appendChild(makeField('快捷键 1', bindText(d, 'shortcutKey1')));
+      r1.appendChild(makeField('快捷键 2', bindText(d, 'shortcutKey2')));
+      box.appendChild(r1);
+      const r2 = document.createElement('div'); r2.className = 'grid-2';
+      r2.appendChild(makeField('快捷键说明', bindText(d, 'shortcutDesc')));
+      r2.appendChild(makeField('点击目标按钮文案', bindText(d, 'clickLabel')));
+      box.appendChild(r2);
+      box.appendChild(makeField('底部完成提示条', bindText(d, 'toastText')));
     }
 
     box.appendChild(makeField('底部短字幕（去标点，空格断句）', bindText(d, 'subtitle')));
@@ -1028,7 +1264,37 @@
 
     engine = new MotionStageEngine($('stage'));
     const transparentBtn = $('transparentBtn');
+    const greenScreenBtn = $('greenScreenBtn');
+    const karaokeBtn = $('karaokeBtn');
+
+    const syncKaraokeUI = () => {
+      engine.setKaraokeMode(karaokeMode);
+      if (karaokeBtn) {
+        const map = { karaoke: '🎤 字幕：逐词', standard: '🎤 字幕：标准', off: '🎤 字幕：关' };
+        karaokeBtn.textContent = map[karaokeMode] || '🎤 字幕：逐词';
+        karaokeBtn.classList.toggle('is-on', karaokeMode !== 'off');
+      }
+    };
+
+    const syncGreenScreenUI = () => {
+      engine.setGreenScreenBg(greenScreenBg);
+      $('stage').classList.toggle('is-greenscreen', greenScreenBg);
+      if (greenScreenBtn) {
+        greenScreenBtn.textContent = greenScreenBg ? '🟩 绿幕：开' : '🟩 绿幕：关';
+        greenScreenBtn.classList.toggle('is-on', greenScreenBg);
+      }
+      updateSpecPill();
+    };
+
     const syncTransparentUI = () => {
+      if (transparentBg && greenScreenBg) {
+        greenScreenBg = false;
+        $('stage').classList.remove('is-greenscreen');
+        if (greenScreenBtn) {
+          greenScreenBtn.textContent = '🟩 绿幕：关';
+          greenScreenBtn.classList.remove('is-on');
+        }
+      }
       engine.setTransparentBg(transparentBg);
       $('stage').classList.toggle('is-transparent', transparentBg);
       if (transparentBtn) {
@@ -1037,7 +1303,7 @@
       }
       const expWebmBtn = $('exportBtn');
       if (expWebmBtn) {
-        expWebmBtn.textContent = transparentBg ? '导出透明 WebM (Alpha)' : '导出透明 WebM (自动开Alpha)';
+        expWebmBtn.textContent = transparentBg ? '导出透明 WebM (Alpha)' : '导出透明 WebM';
       }
       updateSpecPill();
     };
@@ -1049,6 +1315,90 @@
     updateHeader();
     syncEngine(true);
     syncTransparentUI();
+    syncGreenScreenUI();
+    syncKaraokeUI();
+
+    function renderPresetBar() {
+      const bar = $('presetBar');
+      if (!bar || !PresetsLib || !Array.isArray(PresetsLib.TOPIC_PRESETS)) return;
+      bar.innerHTML = '';
+      PresetsLib.TOPIC_PRESETS.forEach((preset) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'preset-chip' + (activePresetId === preset.id ? ' active' : '');
+        btn.textContent = preset.label;
+        btn.title = preset.desc;
+        btn.onclick = () => applyTopicPreset(preset.id);
+        bar.appendChild(btn);
+      });
+    }
+
+    function applyTopicPreset(presetId) {
+      if (!PresetsLib) return false;
+      const preset = PresetsLib.getPresetById(presetId);
+      if (!preset || !preset.project) return false;
+      pushUndo();
+      activePresetId = preset.id;
+      const proj = clone(preset.project);
+      if (proj.sfxPreset) {
+        sfxPreset = proj.sfxPreset;
+        syncSfxUI();
+      }
+      importScenesJson(proj);
+      renderPresetBar();
+      engine.curTime = 0;
+      engine.lastCueKey = '';
+      engine.playing = true;
+      if ($('playBtn')) $('playBtn').textContent = '⏸ 暂停';
+      setStatus(`已载入一键预设「${preset.label}」（${proj.scenes.length} 幕连播 + 电影拟音，右侧可直接改字换品牌色）`);
+      return true;
+    }
+
+    function renderBrandAccentUI() {
+      const picker = $('brandAccentPicker');
+      const bar = $('brandSwatchBar');
+      const resetBtn = $('resetBrandAccentBtn');
+      const currentSkinObj = catalog && catalog.skins ? catalog.skins.find((s) => s.id === activeSkin) : null;
+      const fallbackHex = (currentSkinObj && sanitizeHexColor(currentSkinObj.swatch)) || '#FF8A3D';
+      if (picker) picker.value = activeBrandAccent || fallbackHex;
+      if (resetBtn) resetBtn.disabled = !activeBrandAccent;
+      if (!bar || !PresetsLib || !Array.isArray(PresetsLib.BRAND_ACCENT_SWATCHES)) return;
+      bar.innerHTML = '';
+      PresetsLib.BRAND_ACCENT_SWATCHES.forEach((sw) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'brand-swatch-btn' + (activeBrandAccent === sw.hex.toUpperCase() ? ' active' : '');
+        btn.style.background = sw.hex;
+        btn.title = `品牌主题色：${sw.name} (${sw.hex})`;
+        btn.setAttribute('aria-label', `品牌主题色 ${sw.name}`);
+        btn.onclick = () => setBrandAccent(sw.hex);
+        bar.appendChild(btn);
+      });
+    }
+
+    function setBrandAccent(hexColor, recordUndo = true) {
+      const clean = sanitizeHexColor(hexColor);
+      if (recordUndo) pushUndo();
+      activeBrandAccent = clean;
+      if (importedProject) importedProject.accentColor = clean;
+      if (engine && typeof engine.setBrandAccent === 'function') {
+        engine.setBrandAccent(clean);
+      }
+      renderBrandAccentUI();
+      scheduleAutosave();
+      setStatus(clean ? `已套用品牌主题色 ${clean}（实时覆盖全片高亮与标签色）` : '已恢复当前视觉世界观默认配色');
+      return clean;
+    }
+
+    if ($('brandAccentPicker')) {
+      $('brandAccentPicker').oninput = (e) => setBrandAccent(e.target.value, false);
+      $('brandAccentPicker').onchange = (e) => setBrandAccent(e.target.value, true);
+    }
+    if ($('resetBrandAccentBtn')) {
+      $('resetBrandAccentBtn').onclick = () => setBrandAccent('', true);
+    }
+    renderPresetBar();
+    renderBrandAccentUI();
 
     engine.startLoop((cur, total) => {
       const pct = total > 0 ? Math.max(0, Math.min(100, (cur / total) * 100)) : 0;
@@ -1071,6 +1421,21 @@
         }
       } else if (uploadedAudioEl && !engine.playing && !uploadedAudioEl.paused) {
         uploadedAudioEl.pause();
+      }
+      if (screenVideoEl && !engine._isExporting && Number.isFinite(screenVideoEl.duration)) {
+        if (engine.playing) {
+          if (screenVideoEl.paused && cur < screenVideoEl.duration - 0.04) {
+            screenVideoEl.play().catch(() => {});
+          }
+          if (Math.abs(screenVideoEl.currentTime - cur) > 0.28) {
+            try { screenVideoEl.currentTime = Math.min(cur, Math.max(0, screenVideoEl.duration - 0.02)); } catch {}
+          }
+        } else {
+          if (!screenVideoEl.paused) screenVideoEl.pause();
+          if (Math.abs(screenVideoEl.currentTime - cur) > 0.04) {
+            try { screenVideoEl.currentTime = Math.min(cur, Math.max(0, screenVideoEl.duration - 0.02)); } catch {}
+          }
+        }
       }
     });
 
@@ -1172,19 +1537,164 @@
       return buildScenesFromSubtitleCues(grouped, (fileName || 'SRT_字幕自动配镜').replace(/\.[^.]+$/, ''));
     }
 
+    function getVoiceCutOptions() {
+      const thrVal = $('voiceThresholdRange') ? Number($('voiceThresholdRange').value) / 100 : 0.12;
+      const silVal = $('voiceSilenceRange') ? Number($('voiceSilenceRange').value) / 100 : 0.35;
+      const minDur = $('voiceMinDurInput') ? Number($('voiceMinDurInput').value) : 2.0;
+      const maxDur = $('voiceMaxDurInput') ? Number($('voiceMaxDurInput').value) : 6.0;
+      return {
+        silenceThreshold: Math.max(0.02, Math.min(0.45, thrVal || 0.12)),
+        minSilenceSec: Math.max(0.1, Math.min(2.0, silVal || 0.35)),
+        minSceneSec: Math.max(0.8, Math.min(6.0, minDur || 2.0)),
+        maxSceneSec: Math.max(2.5, Math.min(15.0, maxDur || 6.0)),
+      };
+    }
+
+    function drawVoiceWavePreview(analysis) {
+      const canvas = $('voiceWaveCanvas');
+      if (!canvas || !canvas.getContext) return;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#0a0c10';
+      ctx.fillRect(0, 0, W, H);
+
+      if (!analysis || !analysis.envelope || !analysis.durationSec || !VoiceBeat) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('导入干声 WAV / MP3 后显示能量波形与自动切点', W / 2, H / 2);
+        return;
+      }
+
+      const bars = VoiceBeat.buildWaveformBars(analysis.envelope, 96);
+      const barW = W / bars.length;
+      const midY = H / 2;
+      const thrRatio = analysis.envelope.peakRms > 1e-6
+        ? Math.min(1, analysis.effectiveThreshold / analysis.envelope.peakRms)
+        : 0;
+
+      // Draw silence threshold band
+      const thrH = Math.max(2, thrRatio * (H * 0.44));
+      ctx.fillStyle = 'rgba(255, 138, 61, 0.08)';
+      ctx.fillRect(0, midY - thrH, W, thrH * 2);
+
+      // Draw amplitude bars
+      for (let i = 0; i < bars.length; i++) {
+        const val = bars[i];
+        const h = Math.max(2, val * (H * 0.84));
+        const x = i * barW;
+        ctx.fillStyle = val < thrRatio ? 'rgba(148, 163, 184, 0.32)' : '#38bdf8';
+        ctx.fillRect(x + 0.5, midY - h / 2, Math.max(1, barW - 1), h);
+      }
+
+      // Draw orange cut-point vertical lines
+      ctx.strokeStyle = '#ff8a3d';
+      ctx.lineWidth = 1.5;
+      (analysis.cutPoints || []).forEach((cutSec) => {
+        const x = Math.round((cutSec / analysis.durationSec) * W) + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      });
+    }
+
+    function refreshVoiceCutPreview() {
+      const opts = getVoiceCutOptions();
+      if ($('voiceThresholdVal')) $('voiceThresholdVal').textContent = `${Math.round(opts.silenceThreshold * 100)}%`;
+      if ($('voiceSilenceVal')) $('voiceSilenceVal').textContent = `${opts.minSilenceSec.toFixed(2)}s`;
+      const btn = $('autoVoiceCutBtn');
+      const badge = $('voiceCutPreview');
+
+      if (!uploadedAudioBuffer || !VoiceBeat) {
+        voiceBeatAnalysis = null;
+        if (btn) btn.disabled = true;
+        if (badge) badge.textContent = '待导入干声';
+        drawVoiceWavePreview(null);
+        return null;
+      }
+
+      const { samples, sampleRate } = VoiceBeat.mixAudioBufferToMono(uploadedAudioBuffer);
+      voiceBeatAnalysis = VoiceBeat.detectVoiceSegments(samples, sampleRate, opts);
+      if (btn) btn.disabled = !voiceBeatAnalysis.segments.length;
+      if (badge) {
+        badge.textContent = `预计 ${voiceBeatAnalysis.segments.length} 幕 · ${voiceBeatAnalysis.pauses.length} 处气口`;
+      }
+      drawVoiceWavePreview(voiceBeatAnalysis);
+      return voiceBeatAnalysis;
+    }
+
+    function runVoiceAutoCut(customOpts) {
+      if (!uploadedAudioBuffer || !VoiceBeat) {
+        setStatus('请先导入一段口播干声 WAV / MP3 / M4A，再点击自动语音切幕配镜');
+        return null;
+      }
+      const opts = Object.assign(getVoiceCutOptions(), customOpts || {});
+      const { samples, sampleRate } = VoiceBeat.mixAudioBufferToMono(uploadedAudioBuffer);
+      const analysis = VoiceBeat.detectVoiceSegments(samples, sampleRate, opts);
+      voiceBeatAnalysis = analysis;
+      drawVoiceWavePreview(analysis);
+      if (!analysis.segments.length) {
+        setStatus('未检测到有效音频时长，请更换清晰的口播音频文件');
+        return null;
+      }
+
+      const scenes = VoiceBeat.autoCastFourSlotScenes(analysis.segments, catalog.components, {
+        skin: activeSkin,
+        annotateTimeSubtitles: true,
+      });
+      const baseTitle = (uploadedAudioName || '干声自动卡点').replace(/\.[^.]+$/, '');
+      const proj = {
+        title: `${baseTitle}_语音自动切幕_${scenes.length}幕`,
+        aspectRatio: activeAspect,
+        skin: activeSkin,
+        accentColor: activeBrandAccent,
+        transparentBg,
+        fps: 30,
+        scenes,
+      };
+      pushUndo();
+      activePresetId = '';
+      renderPresetBar();
+      importScenesJson(proj);
+      engine.curTime = 0;
+      engine.lastCueKey = '';
+      engine.playing = true;
+      if ($('playBtn')) $('playBtn').textContent = '⏸ 暂停';
+      if (uploadedAudioEl) {
+        uploadedAudioEl.currentTime = 0;
+        uploadedAudioEl.play().catch(() => {});
+      }
+      setStatus(`🎙️ 已按语音气口自动切出 ${scenes.length} 幕（识别 ${analysis.pauses.length} 处停顿 · 四机位零重复配镜 · 总长 ${analysis.durationSec.toFixed(1)}s）`);
+      return proj;
+    }
+
+    ['voiceThresholdRange', 'voiceSilenceRange', 'voiceMinDurInput', 'voiceMaxDurInput'].forEach((id) => {
+      const el = $(id);
+      if (el) el.oninput = refreshVoiceCutPreview;
+    });
+    if ($('autoVoiceCutBtn')) {
+      $('autoVoiceCutBtn').onclick = () => runVoiceAutoCut();
+    }
+
     const updateAudioUI = () => {
       const line = $('audioStatusLine');
       const clr = $('clearAudioBtn');
       if (!line) return;
       const span = line.querySelector('span');
       if (uploadedAudioBuffer) {
-        if (span) span.textContent = `已载入配音：${uploadedAudioName}（${uploadedAudioBuffer.duration.toFixed(1)}s · 导出 MP4 自动混音）`;
+        if (span) span.textContent = `已载入干声：${uploadedAudioName}（${uploadedAudioBuffer.duration.toFixed(1)}s · 导出 MP4 自动混音）`;
         if (clr) clr.hidden = false;
       } else {
-        if (span) span.textContent = '未导入配音（导出 MP4 时可自动封装音轨）';
+        if (span) span.textContent = '未导入配音（拖入 WAV/MP3 可自动识别停顿切幕 + MP4 混音）';
         if (clr) clr.hidden = true;
       }
+      refreshVoiceCutPreview();
     };
+    refreshVoiceCutPreview();
 
     // v5.1 Real product screenshot upload, drag-drop onto canvas, and focal sliders
     const SHOT_COMPAT_IDS = ['15', '16', '24', '28'];
@@ -1314,8 +1824,426 @@
       const txt = await file.text();
       pushUndo();
       const proj = parseSrtToScenes(txt, file.name);
+      karaokeMode = 'karaoke';
+      syncKaraokeUI();
       importScenesJson(proj);
-      setStatus(`已根据字幕 ${file.name} 自动切出 ${proj.scenes.length} 幕动效并串联预览！`);
+      setStatus(`已根据字幕 ${file.name} 自动切出 ${proj.scenes.length} 幕动效并开启逐词 Karaoke 字幕烧录！`);
+    };
+
+    /* === S3: Web Screen Studio (Local MP4/WebM drop, getDisplayMedia recording, click-to-zoom) === */
+    const getZoomControlValues = () => ({
+      zoom: $('zoomScaleRange') ? Number($('zoomScaleRange').value) / 10 : 2.2,
+      holdSec: $('zoomHoldRange') ? Number($('zoomHoldRange').value) / 10 : 1.6,
+    });
+
+    const renderZoomKeyframesUI = () => {
+      const list = $('zoomKfList');
+      const panel = $('screenZoomPanel');
+      const statusEl = $('screenVideoStatus');
+      const stageEl = $('stage');
+      if (panel) panel.hidden = !screenVideoEl;
+      if (stageEl) stageEl.classList.toggle('is-screen-pick', Boolean(screenVideoEl));
+      if (statusEl) {
+        if (screenVideoEl) {
+          const dur = Number.isFinite(screenVideoEl.duration) ? screenVideoEl.duration.toFixed(1) : '?';
+          statusEl.textContent = `🎬 已载入录屏：${screenVideoName || '本地录屏'}（${dur}s · ${screenKeyframes.length} 个焦点）— 直接点中间画布即可在当前秒打点放大镜！`;
+          statusEl.style.color = '#6ee7b7';
+        } else {
+          statusEl.textContent = '拖入 15–60 秒本地录屏（或点一键录屏），在中间画布任意位置点击即可添加 2.2× 弹簧推镜与点击涟漪（带 Whoosh 拟音）';
+          statusEl.style.color = '#8b95a7';
+        }
+      }
+      if (!list) return;
+      list.innerHTML = '';
+      if (!screenKeyframes.length) {
+        const empty = document.createElement('div');
+        empty.style.fontSize = '11px';
+        empty.style.color = '#8b95a7';
+        empty.textContent = '暂无放大镜焦点：点击中间画布或点「一键生成演示焦点」';
+        list.appendChild(empty);
+        return;
+      }
+      screenKeyframes.forEach((kf, idx) => {
+        const row = document.createElement('div');
+        row.className = 'zoom-kf-item';
+        const jumpBtn = document.createElement('button');
+        jumpBtn.type = 'button';
+        jumpBtn.className = 'zoom-kf-jump';
+        jumpBtn.textContent = `#${idx + 1} ${kf.time.toFixed(2)}s · ${kf.zoom.toFixed(1)}× (${Math.round(kf.x * 100)}%,${Math.round(kf.y * 100)}%)`;
+        jumpBtn.onclick = () => {
+          engine.curTime = Math.min(engine.totalDuration - 0.05, kf.time + 0.15);
+          if (screenVideoEl) { try { screenVideoEl.currentTime = engine.curTime; } catch {} }
+          engine.renderAt(engine.curTime);
+          setStatus(`已定位到第 ${idx + 1} 个推镜焦点（${kf.time.toFixed(2)}s · ${kf.zoom.toFixed(1)}×）`);
+        };
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'zoom-kf-del';
+        delBtn.textContent = '删';
+        delBtn.onclick = () => {
+          screenKeyframes.splice(idx, 1);
+          screenKeyframes = engine.updateScreenKeyframes(screenKeyframes);
+          renderZoomKeyframesUI();
+          updateHeader();
+          setStatus(`已删除焦点 #${idx + 1}（剩余 ${screenKeyframes.length} 个）`);
+        };
+        row.appendChild(jumpBtn);
+        row.appendChild(delBtn);
+        list.appendChild(row);
+      });
+    };
+
+    const loadScreenVideoBlob = (blobOrFile, name) => new Promise((resolve, reject) => {
+      const objUrl = URL.createObjectURL(blobOrFile);
+      const vid = document.createElement('video');
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.preload = 'auto';
+      vid.src = objUrl;
+      const cleanupErr = (msg) => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error(msg));
+      };
+      vid.onerror = () => cleanupErr('无法解码该录屏视频，请换用标准 MP4 (H.264) 或 WebM 格式');
+      vid.onloadedmetadata = () => {
+        if (screenVideoEl) { try { screenVideoEl.pause(); } catch {} }
+        if (screenVideoUrl) URL.revokeObjectURL(screenVideoUrl);
+        screenVideoEl = vid;
+        screenVideoUrl = objUrl;
+        screenVideoName = name || 'screen-recording.mp4';
+        const dur = Number.isFinite(vid.duration) && vid.duration > 0.4 ? Math.min(180, vid.duration) : 12;
+        screenKeyframes = ScreenZoom ? ScreenZoom.generateDemoKeyframes(dur) : [];
+        engine.setScreenVideo(vid, {
+          duration: dur,
+          keyframes: screenKeyframes,
+          lensShape: screenLensShape,
+          showLens: true,
+          showRipple: true,
+          title: screenVideoName,
+        });
+        engine.playing = true;
+        if ($('playBtn')) $('playBtn').textContent = '⏸ 暂停';
+        vid.play().catch(() => {});
+        renderZoomKeyframesUI();
+        updateHeader();
+        updateSpecPill();
+        setStatus(`🎬 已载入录屏「${screenVideoName}」（${dur.toFixed(1)}s），已自动生成 3 个弹簧放大镜焦点，点中间画布可继续打点！`);
+        resolve({ duration: dur, keyframes: screenKeyframes });
+      };
+    });
+
+    const clearScreenVideoMode = () => {
+      if (screenVideoEl) { try { screenVideoEl.pause(); } catch {} }
+      if (screenVideoUrl) { URL.revokeObjectURL(screenVideoUrl); screenVideoUrl = ''; }
+      screenVideoEl = null;
+      screenVideoName = '';
+      screenKeyframes = [];
+      engine.clearScreenVideo();
+      renderZoomKeyframesUI();
+      updateHeader();
+      updateSpecPill();
+      setStatus('已退出 Screen Studio 录屏模式，恢复 36 款组件舞台');
+    };
+
+    if ($('uploadVideoBtn') && $('videoFileInput')) {
+      $('uploadVideoBtn').onclick = () => $('videoFileInput').click();
+      $('videoFileInput').onchange = async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          await loadScreenVideoBlob(file, file.name);
+        } catch (err) {
+          setStatus(`录屏导入失败：${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
+      };
+    }
+
+    if ($('recordScreenBtn')) {
+      $('recordScreenBtn').onclick = async () => {
+        const btn = $('recordScreenBtn');
+        if (screenRecorder && screenRecorder.state === 'recording') {
+          screenRecorder.stop();
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof global.MediaRecorder === 'undefined') {
+          setStatus('当前环境不支持浏览器一键录屏（getDisplayMedia），可直接把本地 MP4/WebM 录屏拖进中间画布');
+          return;
+        }
+        try {
+          screenRecStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: 30 },
+            audio: false,
+          });
+          const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+          const chunks = [];
+          screenRecorder = new MediaRecorder(screenRecStream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+          screenRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          screenRecorder.onstop = async () => {
+            if (screenRecStream) {
+              screenRecStream.getTracks().forEach((tr) => tr.stop());
+              screenRecStream = null;
+            }
+            btn.textContent = '🔴 浏览器一键录屏';
+            if (chunks.length) {
+              const blob = new Blob(chunks, { type: mime });
+              try {
+                await loadScreenVideoBlob(blob, `浏览器录屏_${new Date().toTimeString().slice(0, 8).replace(/:/g, '')}.webm`);
+              } catch (err) {
+                setStatus(`录屏载入失败：${err.message}`);
+              }
+            }
+          };
+          const vTrack = screenRecStream.getVideoTracks()[0];
+          if (vTrack) {
+            vTrack.addEventListener('ended', () => {
+              if (screenRecorder && screenRecorder.state === 'recording') screenRecorder.stop();
+            });
+          }
+          screenRecorder.start();
+          btn.textContent = '⏹ 停止录屏并载入';
+          setStatus('🔴 正在录制屏幕... 演示完点击「停止录屏并载入」或浏览器共享停止条，将自动进入弹簧放大镜模式');
+        } catch (err) {
+          setStatus(`已取消录屏或未授权屏幕捕获：${err.message || '用户取消'}`);
+        }
+      };
+    }
+
+    if ($('zoomScaleRange')) {
+      $('zoomScaleRange').oninput = () => {
+        const { zoom } = getZoomControlValues();
+        if ($('zoomScaleVal')) $('zoomScaleVal').textContent = `${zoom.toFixed(1)}×`;
+      };
+    }
+    if ($('zoomHoldRange')) {
+      $('zoomHoldRange').oninput = () => {
+        const { holdSec } = getZoomControlValues();
+        if ($('zoomHoldVal')) $('zoomHoldVal').textContent = `${holdSec.toFixed(1)}s`;
+      };
+    }
+    if ($('autoDemoZoomBtn')) {
+      $('autoDemoZoomBtn').onclick = () => {
+        if (!screenVideoEl || !ScreenZoom) return;
+        screenKeyframes = ScreenZoom.generateDemoKeyframes(engine.totalDuration);
+        screenKeyframes = engine.updateScreenKeyframes(screenKeyframes);
+        renderZoomKeyframesUI();
+        updateHeader();
+        setStatus(`✨ 已自动生成 ${screenKeyframes.length} 个弹簧放大镜演示焦点（带 Whoosh 拟音）`);
+      };
+    }
+    if ($('lensShapeBtn')) {
+      $('lensShapeBtn').onclick = () => {
+        screenLensShape = screenLensShape === 'rounded' ? 'circle' : 'rounded';
+        $('lensShapeBtn').textContent = screenLensShape === 'circle' ? '🔍 镜框：圆形' : '🔍 镜框：圆角';
+        if (engine.screenConfig) {
+          engine.screenConfig.lensShape = screenLensShape;
+          engine.renderAt(engine.curTime);
+        }
+      };
+    }
+    if ($('clearZoomKfsBtn')) {
+      $('clearZoomKfsBtn').onclick = () => {
+        screenKeyframes = [];
+        engine.updateScreenKeyframes([]);
+        renderZoomKeyframesUI();
+        updateHeader();
+        setStatus('已清空全部推镜焦点，点击中间画布可重新打点');
+      };
+    }
+    if ($('clearVideoBtn')) {
+      $('clearVideoBtn').onclick = clearScreenVideoMode;
+    }
+
+    // Click directly on center #stage canvas to add a zoom keyframe in Screen Studio mode
+    const stageCanvas = $('stage');
+    if (stageCanvas) {
+      stageCanvas.addEventListener('click', (ev) => {
+        if (!screenVideoEl || !ScreenZoom) return;
+        const rect = stageCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const canvasX = ((ev.clientX - rect.left) / rect.width) * stageCanvas.width;
+        const canvasY = ((ev.clientY - rect.top) / rect.height) * stageCanvas.height;
+        const vp = engine.getLastScreenViewport();
+        const mapped = ScreenZoom.mapCanvasClickToVideoNormalized(
+          canvasX,
+          canvasY,
+          vp,
+          screenVideoEl.videoWidth || 1920,
+          screenVideoEl.videoHeight || 1080
+        );
+        const { zoom, holdSec } = getZoomControlValues();
+        const kf = {
+          time: Math.max(0, Math.min(engine.totalDuration - 0.3, engine.curTime)),
+          x: mapped.x,
+          y: mapped.y,
+          zoom,
+          holdSec,
+          lensZoom: Math.max(2.0, Math.min(2.8, zoom)),
+        };
+        screenKeyframes.push(kf);
+        screenKeyframes = engine.updateScreenKeyframes(screenKeyframes);
+        engine.playSynthSfx('whoosh');
+        renderZoomKeyframesUI();
+        updateHeader();
+        setStatus(`🎯 已在 ${kf.time.toFixed(2)}s 添加 ${zoom.toFixed(1)}× 弹簧焦点（${Math.round(mapped.x * 100)}%, ${Math.round(mapped.y * 100)}%），共 ${screenKeyframes.length} 个`);
+      });
+    }
+    renderZoomKeyframesUI();
+
+    /* === S3: Optional Browser Web Speech local dictation (100% zero-error offline fallback) === */
+    if ($('webSpeechBtn')) {
+      $('webSpeechBtn').onclick = () => {
+        const SR = global.SpeechRecognition || global.webkitSpeechRecognition;
+        const btn = $('webSpeechBtn');
+        if (speechRecognition) {
+          try { speechRecognition.stop(); } catch {}
+          speechRecognition = null;
+          btn.textContent = '🗣️ 本地浏览器听写字幕';
+          return;
+        }
+        if (!SR) {
+          setStatus('当前浏览器未开放 Web Speech 听写接口（离线推荐：直接导入 .srt / 逐行台词，或从 checker.html 一键带字幕送入，100% 离线零报错）');
+          return;
+        }
+        try {
+          const rec = new SR();
+          rec.lang = 'zh-CN';
+          rec.interimResults = false;
+          rec.continuous = false;
+          rec.onresult = (event) => {
+            const transcript = event.results && event.results[0] && event.results[0][0] ? event.results[0][0].transcript : '';
+            if (transcript && transcript.trim()) {
+              const clean = cleanSpokenSubtitle(transcript);
+              if (mode === 'single' && compState[activeCompId]) {
+                compState[activeCompId].subtitle = clean;
+              } else if (importedProject && importedProject.scenes && importedProject.scenes[activeSceneIdx]) {
+                importedProject.scenes[activeSceneIdx].subtitle = clean;
+              }
+              karaokeMode = 'karaoke';
+              syncKaraokeUI();
+              renderInspectorForm();
+              syncEngine(false);
+              setStatus(`🗣️ 已听写写入当前幕逐词字幕：「${clean}」`);
+            }
+          };
+          rec.onerror = () => {
+            setStatus('语音听写未联网或无麦克风权限——离线环境下请直接点击「导入 SRT/台词逐词卡点」或使用 checker.html');
+          };
+          rec.onend = () => {
+            speechRecognition = null;
+            btn.textContent = '🗣️ 本地浏览器听写字幕';
+          };
+          speechRecognition = rec;
+          btn.textContent = '⏹ 停止听写...';
+          rec.start();
+          setStatus('🗣️ 正在听写当前幕台词，说完自动转为逐词 Karaoke 字幕...');
+        } catch {
+          speechRecognition = null;
+          btn.textContent = '🗣️ 本地浏览器听写字幕';
+          setStatus('离线环境下请直接导入 SRT/台词或从 checker.html 一键送入逐词字幕');
+        }
+      };
+    }
+
+    /* === S3: Zero-Backend Shareable Template Link (#s=...) + Local Pure-SVG QR === */
+    const shareModal = $('shareModal');
+    const closeShareModal = () => {
+      if (!shareModal) return;
+      shareModal.hidden = true;
+      shareModal.setAttribute('aria-hidden', 'true');
+    };
+    const buildShareUrl = async () => {
+      if (!ShareLink) throw new Error('分享模块 assets/share-link.js 未加载');
+      const proj = buildCurrentProject();
+      proj.sfxPreset = sfxPreset;
+      const encoded = await ShareLink.encodeProjectToHash(proj);
+      const baseHref = (global.location && global.location.href ? global.location.href : 'studio.html').split('#')[0];
+      const fullUrl = `${baseHref}${encoded.hash}`;
+      return { ...encoded, fullUrl };
+    };
+    const openShareModal = async () => {
+      if (!shareModal) return;
+      try {
+        const res = await buildShareUrl();
+        if ($('shareUrlInput')) $('shareUrlInput').value = res.fullUrl;
+        if ($('shareStatsLine')) {
+          $('shareStatsLine').textContent = `✓ deflate-raw 压缩完成：原 ${res.rawBytes} B → ${res.compressedBytes} B（链接共 ${res.fullUrl.length} 字符，100% 离线零后端）`;
+        }
+        if ($('shareNoticeLine')) {
+          $('shareNoticeLine').textContent = res.strippedCount > 0
+            ? `提示：已自动剥离 ${res.strippedCount} 处本地图片/音频二进制数据（对方打开后可贴入自己的产品截图）`
+            : '已包含全部多幕文案、画幅、世界观、品牌主题色与逐词字幕配置。';
+        }
+        const qrBox = $('shareQrBox');
+        if (qrBox) {
+          try {
+            const qr = ShareLink.renderQrSvg(res.fullUrl, { pixelSize: 208, margin: 3 });
+            lastShareSvg = qr.svg;
+            qrBox.innerHTML = qr.svg;
+          } catch (qrErr) {
+            lastShareSvg = '';
+            qrBox.textContent = `链接较长暂跳过二维码：${qrErr.message}`;
+          }
+        }
+        shareModal.hidden = false;
+        shareModal.setAttribute('aria-hidden', 'false');
+      } catch (err) {
+        setStatus(`生成分享链接失败：${err.message}`);
+      }
+    };
+    if ($('shareTemplateBtn')) $('shareTemplateBtn').onclick = openShareModal;
+    if ($('shareTemplateFootBtn')) $('shareTemplateFootBtn').onclick = openShareModal;
+    if ($('closeShareModalBtn')) $('closeShareModalBtn').onclick = closeShareModal;
+    if (shareModal) shareModal.onclick = (e) => { if (e.target === shareModal) closeShareModal(); };
+    if ($('copyShareUrlBtn')) {
+      $('copyShareUrlBtn').onclick = () => {
+        const val = $('shareUrlInput') ? $('shareUrlInput').value : '';
+        if (val) copyText(val, '✓ 已复制模板分享链接！发给好友打开即可直接改字换色出片');
+      };
+    }
+    if ($('openShareUrlBtn')) {
+      $('openShareUrlBtn').onclick = () => {
+        const val = $('shareUrlInput') ? $('shareUrlInput').value : '';
+        const idx = val.indexOf('#');
+        if (idx >= 0 && global.history && global.history.replaceState) {
+          global.history.replaceState(null, '', val.slice(idx));
+          setStatus('已将 #s=... 模板哈希写入当前浏览器地址栏，直接收藏或复制地址栏即可分享');
+        }
+      };
+    }
+    if ($('downloadShareQrBtn')) {
+      $('downloadShareQrBtn').onclick = () => {
+        if (!lastShareSvg) return;
+        const blob = new Blob([lastShareSvg], { type: 'image/svg+xml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'agares_template_qr.svg';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        setStatus('已下载本地纯矢量二维码：agares_template_qr.svg');
+      };
+    }
+    if ($('dismissShareBannerBtn') && $('shareLoadedBanner')) {
+      $('dismissShareBannerBtn').onclick = () => { $('shareLoadedBanner').hidden = true; };
+    }
+
+    const loadFromShareHash = async (hashStr) => {
+      if (!ShareLink) return false;
+      const token = ShareLink.extractShareToken(hashStr);
+      if (!token) return false;
+      const decoded = await ShareLink.decodeHashToProject(hashStr);
+      if (decoded.sfxPreset) { sfxPreset = decoded.sfxPreset; syncSfxUI(); }
+      if (decoded.karaokeMode) { karaokeMode = decoded.karaokeMode; syncKaraokeUI(); }
+      importScenesJson(decoded);
+      const banner = $('shareLoadedBanner');
+      if (banner) {
+        banner.hidden = false;
+        const txt = $('shareLoadedText');
+        if (txt) txt.textContent = `🔗 已载入分享模板「${decoded.title || '多幕模板'}」（共 ${decoded.scenes.length} 幕），直接改字换色即可出片！`;
+      }
+      setStatus(`🔗 已载入分享模板（共 ${decoded.scenes.length} 幕），直接改字换色即可出片`);
+      return true;
     };
 
     const importProjectFile = async (file) => {
@@ -1346,7 +2274,13 @@
         if (!file) return;
         const fname = (file.name || '').toLowerCase();
         const ftype = (file.type || '').toLowerCase();
-        if (ftype.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(fname)) {
+        if (ftype.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(fname)) {
+          try {
+            await loadScreenVideoBlob(file, file.name);
+          } catch (err) {
+            setStatus(`拖入录屏失败：${err.message}`);
+          }
+        } else if (ftype.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(fname)) {
           try {
             const url = await compressImageFile(file);
             applyUploadedScreenshot(url, file.name, true);
@@ -1372,7 +2306,7 @@
             setStatus(`拖入工程失败：${err.message}`);
           }
         } else {
-          setStatus(`暂不支持「${file.name}」格式（支持直接拖入 PNG/JPG 截图、MP3/WAV 配音、SRT 字幕或 .json 工程）`);
+          setStatus(`暂不支持「${file.name}」格式（支持直接拖入 MP4/WebM 录屏、PNG/JPG 截图、MP3/WAV 配音、SRT 字幕或 .json 工程）`);
         }
       });
     }
@@ -1519,6 +2453,8 @@
       activeAspect = snap.activeAspect;
       activeSkin = snap.activeSkin;
       transparentBg = snap.transparentBg;
+      if (typeof snap.greenScreenBg === 'boolean') { greenScreenBg = snap.greenScreenBg; syncGreenScreenUI(); }
+      if (snap.karaokeMode) { karaokeMode = snap.karaokeMode; syncKaraokeUI(); }
       if (snap.sfxPreset) { sfxPreset = snap.sfxPreset; syncSfxUI(); }
       if (snap.uploadedScreenshotUrl !== undefined) {
         uploadedScreenshotUrl = snap.uploadedScreenshotUrl;
@@ -1526,6 +2462,14 @@
         if (typeof snap.shotFocusX === 'number') shotFocusX = snap.shotFocusX;
         if (typeof snap.shotFocusY === 'number') shotFocusY = snap.shotFocusY;
         syncShotUI();
+      }
+      if (snap.activeBrandAccent !== undefined) {
+        activeBrandAccent = sanitizeHexColor(snap.activeBrandAccent);
+        renderBrandAccentUI();
+      }
+      if (snap.activePresetId !== undefined) {
+        activePresetId = snap.activePresetId || '';
+        renderPresetBar();
       }
       activeSceneIdx = snap.activeSceneIdx;
       importedProject = snap.importedProject;
@@ -1565,8 +2509,33 @@
         transparentBg = !transparentBg;
         syncTransparentUI();
         setStatus(transparentBg
-          ? '已开启 Alpha 透明背景（预览棋盘格；导出 WebM / PNG 可直接拖进剪映叠原片）'
+          ? '已开启 Alpha 透明背景（预览棋盘格；可导出透明 PNG 序列 ZIP 或透明 WebM 叠剪映）'
           : '已关闭透明背景，恢复世界观画布底色');
+      };
+    }
+    if (greenScreenBtn) {
+      greenScreenBtn.onclick = () => {
+        pushUndo();
+        greenScreenBg = !greenScreenBg;
+        if (greenScreenBg && transparentBg) {
+          transparentBg = false;
+          syncTransparentUI();
+        }
+        syncGreenScreenUI();
+        setStatus(greenScreenBg
+          ? '已开启纯绿幕预览（#00FF00）：点右下角「导出绿幕 MP4」拖进剪映色度抠像 1 秒去底'
+          : '已关闭绿幕预览，恢复世界观画布底色');
+      };
+    }
+    if (karaokeBtn) {
+      karaokeBtn.onclick = () => {
+        const order = ['karaoke', 'standard', 'off'];
+        karaokeMode = order[(order.indexOf(karaokeMode) + 1) % order.length];
+        syncKaraokeUI();
+        scheduleAutosave();
+        setStatus(karaokeMode === 'karaoke'
+          ? '已开启「逐词 Karaoke 字幕烧录」：离散整数帧高亮微弹，杜绝排版抖动'
+          : (karaokeMode === 'standard' ? '已切换至「标准关键词高亮字幕」' : '已关闭画面内字幕烧录（仍可单独导出 .srt 字幕文件）'));
       };
     }
     const safeZoneBtn = $('safeZoneBtn');
@@ -1600,16 +2569,36 @@
         activeSkin = proj.skin;
         renderSkinPicker();
       }
+      activeBrandAccent = sanitizeHexColor(proj.accentColor || '');
+      renderBrandAccentUI();
       if (typeof proj.transparentBg === 'boolean') {
         transparentBg = proj.transparentBg;
         syncTransparentUI();
       }
-      importedProject = clone(proj);
+      if (typeof proj.greenScreenBg === 'boolean') {
+        greenScreenBg = proj.greenScreenBg;
+        syncGreenScreenUI();
+      }
+      if (['karaoke', 'standard', 'off'].includes(proj.karaokeMode)) {
+        karaokeMode = proj.karaokeMode;
+        syncKaraokeUI();
+      }
+      const sanitizedProj = clone(proj);
+      sanitizedProj.accentColor = activeBrandAccent;
+      if (sanitizedProj.screenshotUrl) {
+        sanitizedProj.screenshotUrl = sanitizeImageUrl(sanitizedProj.screenshotUrl);
+      }
+      sanitizedProj.scenes = sanitizedProj.scenes.map((sc) => {
+        const nextSc = (sc && typeof sc === 'object') ? sc : { type: 'hero-wall' };
+        if (nextSc.screenshotUrl) nextSc.screenshotUrl = sanitizeImageUrl(nextSc.screenshotUrl);
+        return nextSc;
+      });
+      importedProject = sanitizedProj;
       activeSceneIdx = 0;
       mode = 'imported';
       updateModeButtons(); renderCompList(); renderInspectorForm(); updateHeader(); syncEngine(true);
-      setStatus(`已成功导入 ${proj.scenes.length} 幕，点击右侧任意一幕可单独改字/换组件/调时长，或直接导出 MP4`);
-      return proj;
+      setStatus(`已成功导入 ${sanitizedProj.scenes.length} 幕，点击右侧任意一幕可单独改字/换组件/合并拆分/调时长，或直接导出 MP4`);
+      return sanitizedProj;
     }
 
     const modal = $('jsonModal');
@@ -1686,8 +2675,18 @@
     const setExportButtonsDisabled = (disabled) => {
       isExportingVideo = disabled;
       if ($('exportMp4Btn')) $('exportMp4Btn').disabled = disabled;
+      if ($('exportGreenMp4Btn')) $('exportGreenMp4Btn').disabled = disabled;
+      if ($('exportAlphaZipBtn')) $('exportAlphaZipBtn').disabled = disabled;
       if ($('exportBtn')) $('exportBtn').disabled = disabled;
     };
+
+    const getCurrentExportBaseName = () => (
+      screenVideoEl
+        ? `${(screenVideoName || 'screen_studio').replace(/\.[^.]+$/, '')}_zoom`
+        : (mode === 'imported'
+          ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
+          : (mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`))
+    );
 
     const exportMp4Btn = $('exportMp4Btn');
     if (exportMp4Btn) {
@@ -1695,12 +2694,39 @@
         if (isExportingVideo) return;
         setExportButtonsDisabled(true);
         try {
-          const name = mode === 'imported'
-            ? (importedProject && importedProject.title ? importedProject.title : 'agares_imported_reel')
-            : (mode === 'reel' ? 'agares_5scenes_reel' : `agares_${activeCompId}_${getComp(activeCompId).type}`);
-          await engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset });
+          await engine.exportMP4(getCurrentExportBaseName(), setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset, greenScreen: false });
         } catch (err) {
           setStatus(err.message);
+        } finally {
+          setExportButtonsDisabled(false);
+        }
+      };
+    }
+
+    const exportGreenMp4Btn = $('exportGreenMp4Btn');
+    if (exportGreenMp4Btn) {
+      exportGreenMp4Btn.onclick = async () => {
+        if (isExportingVideo) return;
+        setExportButtonsDisabled(true);
+        try {
+          await engine.exportMP4(getCurrentExportBaseName(), setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset, greenScreen: true });
+        } catch (err) {
+          setStatus(err.message);
+        } finally {
+          setExportButtonsDisabled(false);
+        }
+      };
+    }
+
+    const exportAlphaZipBtn = $('exportAlphaZipBtn');
+    if (exportAlphaZipBtn) {
+      exportAlphaZipBtn.onclick = async () => {
+        if (isExportingVideo) return;
+        setExportButtonsDisabled(true);
+        try {
+          await engine.exportAlphaPngZip(getCurrentExportBaseName(), setStatus, { fps: 24 });
+        } catch (err) {
+          setStatus(`透明 PNG 序列 ZIP 导出失败：${err.message}`);
         } finally {
           setExportButtonsDisabled(false);
         }
@@ -1802,25 +2828,69 @@
     };
 
     global.warmOrangeStudio = {
+      escapeHtml,
       getCatalog: () => clone(catalog),
       selectComponent: (id) => {
         if (!compState[id]) return false;
-        mode = 'single'; activeCompId = id;
+        mode = 'single'; activeCompId = id; activePresetId = '';
         activeSkin = getComp(id).defaultSkin || activeSkin;
-        updateModeButtons(); renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(true);
+        updateModeButtons(); renderPresetBar(); renderCompList(); renderSkinPicker(); renderBrandAccentUI(); renderInspectorForm(); updateHeader(); syncEngine(true);
         return true;
       },
       setSkin: (skinId) => {
         if (!catalog.skins.some((s) => s.id === skinId)) return false;
         activeSkin = skinId;
         renderSkinPicker();
+        renderBrandAccentUI();
         engine.setSkin(skinId);
+        return true;
+      },
+      setBrandAccent: (hexColor) => setBrandAccent(hexColor, true),
+      applyPreset: (presetId) => applyTopicPreset(presetId),
+      runVoiceAutoCut,
+      mergeScene: (idx, dir = 'next') => {
+        if (!VoiceBeat || !importedProject || !Array.isArray(importedProject.scenes)) return false;
+        const res = VoiceBeat.mergeAdjacentScenes(importedProject.scenes, idx ?? activeSceneIdx, dir);
+        if (!res) return false;
+        pushUndo();
+        importedProject.scenes = res.scenes;
+        activeSceneIdx = res.activeIndex;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
+        return true;
+      },
+      splitScene: (idx, ratio = 0.5) => {
+        if (!VoiceBeat || !importedProject || !Array.isArray(importedProject.scenes)) return false;
+        const res = VoiceBeat.splitSceneAt(importedProject.scenes, idx ?? activeSceneIdx, ratio, catalog.components);
+        if (!res) return false;
+        pushUndo();
+        importedProject.scenes = res.scenes;
+        activeSceneIdx = res.activeIndex;
+        syncEngine(false); renderInspectorForm(); updateHeader(); seekToScene(activeSceneIdx);
         return true;
       },
       setTransparentBg: (on) => {
         transparentBg = !!on;
         syncTransparentUI();
         return transparentBg;
+      },
+      setGreenScreenBg: (on) => {
+        greenScreenBg = !!on;
+        if (greenScreenBg && transparentBg) { transparentBg = false; syncTransparentUI(); }
+        syncGreenScreenUI();
+        return greenScreenBg;
+      },
+      setKaraokeMode: (m) => {
+        karaokeMode = ['karaoke', 'standard', 'off'].includes(m) ? m : 'karaoke';
+        syncKaraokeUI();
+        return karaokeMode;
+      },
+      generateShareLink: buildShareUrl,
+      loadFromShareHash,
+      setScreenZoomKeyframes: (kfs) => {
+        screenKeyframes = ScreenZoom ? ScreenZoom.normalizeZoomKeyframes(kfs || [], engine.totalDuration) : (kfs || []);
+        if (engine.screenConfig) engine.updateScreenKeyframes(screenKeyframes);
+        renderZoomKeyframesUI();
+        return screenKeyframes;
       },
       updateInputs: (patch) => { Object.assign(compState[activeCompId], patch || {}); renderInspectorForm(); syncEngine(true); },
       importScenesJson,
@@ -1849,12 +2919,35 @@
       undo: performUndo,
       exportWebM: (name) => engine.exportWebM(name, setStatus),
       exportMP4: (name, opts) => engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset, ...(opts || {}) }),
+      exportGreenScreenMP4: (name, opts) => engine.exportMP4(name, setStatus, { audioBuffer: uploadedAudioBuffer, sfxPreset, greenScreen: true, ...(opts || {}) }),
+      exportAlphaPngZip: (name, opts) => engine.exportAlphaPngZip(name, setStatus, opts || {}),
     };
+
+    // Priority 1: Share link hash (#s=...) auto-unpack & load
+    let loadedFromShare = false;
+    if (global.location && global.location.hash && ShareLink && ShareLink.extractShareToken(global.location.hash)) {
+      try {
+        loadedFromShare = await loadFromShareHash(global.location.hash);
+      } catch (err) {
+        setStatus(`分享链接解析失败（已拦截非法或损坏数据）：${err.message}`);
+      }
+    }
+    window.addEventListener('hashchange', () => {
+      if (global.location && global.location.hash && ShareLink && ShareLink.extractShareToken(global.location.hash)) {
+        loadFromShareHash(global.location.hash).catch((err) => {
+          setStatus(`分享链接解析失败：${err.message}`);
+        });
+      }
+    });
+
+    if (!loadedFromShare && params.get('preset') && PresetsLib && PresetsLib.getPresetById(params.get('preset'))) {
+      applyTopicPreset(params.get('preset'));
+    }
 
     // Auto-load scenes sent from checker.html ("一键切幕送入 Studio") OR restore localStorage draft
     let loadedFromChecker = false;
     try {
-      const pendingRaw = localStorage.getItem('agares_pending_scenes');
+      const pendingRaw = !loadedFromShare ? localStorage.getItem('agares_pending_scenes') : null;
       if (pendingRaw && (params.get('from') === 'checker' || !params.get('id'))) {
         localStorage.removeItem('agares_pending_scenes');
         const pendingObj = JSON.parse(pendingRaw);
@@ -1862,14 +2955,15 @@
           const built = buildScenesFromSubtitleCues(pendingObj.scenes, pendingObj.title || '口播体检自动配片');
           if (pendingObj.aspectRatio === '9:16' || pendingObj.aspectRatio === '16:9') built.aspectRatio = pendingObj.aspectRatio;
           if (pendingObj.skin) built.skin = pendingObj.skin;
+          built.karaokeMode = pendingObj.karaokeMode || 'karaoke';
           importScenesJson(built);
           loadedFromChecker = true;
-          setStatus(`已自动载入口播体检切分的 ${built.scenes.length} 幕分镜！支持比例时间轴精编与含拟音 MP4 导出`);
+          setStatus(`🚀 已载入口播体检切分的 ${built.scenes.length} 幕分镜并默认开启逐词 Karaoke 字幕烧录！`);
         }
       }
     } catch {}
 
-    if (!loadedFromChecker && !params.get('id') && !params.get('from')) {
+    if (!loadedFromShare && !loadedFromChecker && !params.get('id') && !params.get('from') && !params.get('preset')) {
       try {
         const draftRaw = localStorage.getItem(AUTOSAVE_KEY);
         if (draftRaw) {
@@ -1877,7 +2971,7 @@
           if (d && d.v === 5) {
             if (d.sfxPreset) { sfxPreset = d.sfxPreset; syncSfxUI(); }
             if (d.uploadedScreenshotUrl) {
-              uploadedScreenshotUrl = d.uploadedScreenshotUrl;
+              uploadedScreenshotUrl = sanitizeImageUrl(d.uploadedScreenshotUrl);
               uploadedScreenshotName = d.uploadedScreenshotName || '已存实拍截图';
               if (typeof d.shotFocusX === 'number') shotFocusX = d.shotFocusX;
               if (typeof d.shotFocusY === 'number') shotFocusY = d.shotFocusY;
@@ -1885,17 +2979,21 @@
             }
             if (d.activeAspect === '9:16' || d.activeAspect === '16:9') { activeAspect = d.activeAspect; $('arSelect').value = activeAspect; }
             if (d.activeSkin && catalog.skins.some((s) => s.id === d.activeSkin)) activeSkin = d.activeSkin;
+            if (d.activeBrandAccent) activeBrandAccent = sanitizeHexColor(d.activeBrandAccent);
+            if (d.activePresetId) activePresetId = String(d.activePresetId);
             if (typeof d.transparentBg === 'boolean') { transparentBg = d.transparentBg; syncTransparentUI(); }
+            if (typeof d.greenScreenBg === 'boolean') { greenScreenBg = d.greenScreenBg; syncGreenScreenUI(); }
+            if (['karaoke', 'standard', 'off'].includes(d.karaokeMode)) { karaokeMode = d.karaokeMode; syncKaraokeUI(); }
             if ((d.mode === 'imported' || d.mode === 'reel') && d.importedProject && Array.isArray(d.importedProject.scenes) && d.importedProject.scenes.length) {
               importedProject = d.importedProject;
               activeSceneIdx = Math.min(d.activeSceneIdx || 0, importedProject.scenes.length - 1);
               mode = d.mode;
-              updateModeButtons(); renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(false);
+              updateModeButtons(); renderPresetBar(); renderCompList(); renderSkinPicker(); renderBrandAccentUI(); renderInspectorForm(); updateHeader(); syncEngine(false);
               setStatus(`已自动恢复上次编辑草稿（共 ${importedProject.scenes.length} 幕）`);
             } else if (d.activeCompId && compState[d.activeCompId]) {
               activeCompId = d.activeCompId;
               if (d.activeCompData) compState[activeCompId] = d.activeCompData;
-              renderCompList(); renderSkinPicker(); renderInspectorForm(); updateHeader(); syncEngine(false);
+              renderPresetBar(); renderCompList(); renderSkinPicker(); renderBrandAccentUI(); renderInspectorForm(); updateHeader(); syncEngine(false);
             }
           }
         }

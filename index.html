@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agares Motion Studio v5.1.1 · 36 款组件动效库 · 在线可视化展厅</title>
+  <title>Agares Motion Studio（48 款动效库）· 在线逐个预览与离线导出</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314161a'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='monospace' font-weight='900' font-size='18' fill='%23ff8a3d'%3EA%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -65,6 +65,25 @@
       text-underline-offset: 3px;
     }
     .head-sub a:hover { color: var(--accent); }
+    .gh-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      min-height: 32px;
+      border-radius: 8px;
+      background: var(--accent-dark);
+      color: #ffffff !important;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none !important;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .gh-cta:hover {
+      background: var(--accent);
+      color: #ffffff !important;
+      transform: translateY(-1px);
+    }
 
     .search-box {
       position: relative;
@@ -293,16 +312,26 @@
       color: var(--muted);
     }
     .card-action {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--accent-dark);
+      padding: 5px 11px;
+      border-radius: 7px;
       text-decoration: none;
       white-space: nowrap;
-      min-height: 32px;
+      min-height: 30px;
       display: inline-flex;
       align-items: center;
+      gap: 4px;
+      transition: background 0.15s, transform 0.15s;
     }
-    .card-action:hover { text-decoration: underline; }
+    .card-action:hover {
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      transform: translateY(-1px);
+    }
 
     .empty {
       text-align: center;
@@ -369,13 +398,15 @@
   <div class="page">
     <header class="head">
       <div>
-        <h1>Agares Motion Studio（36 款动效库）</h1>
+        <h1>Agares Motion Studio（48 款动效库）</h1>
         <p class="head-sub">
-          <span>口播去 AI 味体检 → 36 款 Canvas2D 动效与 4 套世界观 → 离线直出 H.264 MP4（含配音混音）与 Alpha 透明 WebM。</span>
+          <span>48 款高视觉密度 Canvas2D 动效（已融合原短视频动效 Skill 精选镜头）· 4 套视觉世界观 · 点击任意卡片逐个预览播放，支持离线直出 H.264 MP4 与剪映零黑底。</span>
+          <a class="gh-cta" href="https://github.com/junzixie/agares-motion-skill" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
           <a href="checker.html">口播去 AI 味体检</a>
           <a href="studio.html">打开 Studio 导出 MP4</a>
           <button type="button" id="copyInstallBtn" class="pill" style="padding:5px 11px;min-height:32px;font-size:12.5px;border-color:#b84209;color:#b84209">📋 复制 AI 安装指令</button>
-          <a href="https://github.com/junzixie/ui-craft" target="_blank" rel="noopener">姊妹项目：ui-craft 前端 Skill ↗</a>
+          <a href="https://agares.online/home.html?tab=resources">← 返回 Agares.wiki</a>
+          <a href="https://github.com/junzixie/ui-craft" target="_blank" rel="noopener noreferrer">姊妹项目：ui-craft 前端 Skill ↗</a>
           <details class="dev-details">
             <summary>开发者文档 ▾</summary>
             <div class="dev-pop">
@@ -397,8 +428,8 @@
         <span>开场寒暄废话多、画面静态无节奏重拍，剪映手敲文字动画和抠绿幕耗时 2 小时。</span>
       </div>
       <div class="compare-side is-good">
-        <strong>改造后 · 口播体检 + 36 款大片动效直出 MP4 / 透明 WebM</strong>
-        <span>先免费测出口播 AI 味并一键切幕送入 Studio，上传配音 MP3 / SRT 自动对齐，直接输出带声 MP4 或透明底插镜。</span>
+        <strong>改造后 · 48 款大片动效逐个挑选 + 录屏放大镜 + 剪映零黑底</strong>
+        <span>先在下方展厅逐个点开预览 48 款动效，满意直接点卡片去 Studio 改字导出 MP4 / 透明 PNG 序列 ZIP / 绿幕 MP4，或一键跳 GitHub 克隆给 AI 自动调用。</span>
       </div>
     </section>
 
@@ -409,7 +440,7 @@
       </div>
       <div class="filter-row">
         <div id="pillBar" class="pills" aria-label="按分类筛选"></div>
-        <span id="totalCount" class="total-count">36 个组件</span>
+        <span id="totalCount" class="total-count">48 个组件</span>
       </div>
     </div>
 
@@ -425,6 +456,14 @@
 
       const { MotionStageEngine, SKINS } = window.WarmOrangeEngine;
       const catalog = window.WARM_ORANGE_CATALOG;
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
       let activeGroup = '全部';
       let activeSlot = '全部';
       let activeTheme = '全部';
@@ -474,8 +513,8 @@
           btn.type = 'button';
           btn.className = 'pill' + (th.id === activeTheme ? ' active' : '');
           btn.innerHTML = th.swatch
-            ? `<span class="pill-dot" style="background:${th.swatch}"></span><span>${th.label}</span>`
-            : th.label;
+            ? `<span class="pill-dot" style="background:${escapeHtml(th.swatch)}"></span><span>${escapeHtml(th.label)}</span>`
+            : escapeHtml(th.label);
           btn.onclick = () => { activeTheme = th.id; renderPills(); renderGrid(); };
           themeBar.appendChild(btn);
         });
@@ -601,10 +640,10 @@
           const body = document.createElement('div');
           body.className = 'card-body';
           body.innerHTML = `
-            <h2 class="card-title">${c.title}</h2>
+            <h2 class="card-title">${escapeHtml(c.title)}</h2>
             <div class="card-meta-row">
-              <span class="card-meta">${c.name || c.group} · ${slot} 机位 · ${skinName}</span>
-              <a class="card-action" href="${href}">去 Studio 编辑 →</a>
+              <span class="card-meta">${escapeHtml(c.name || c.group)} · ${escapeHtml(slot)} 机位 · ${escapeHtml(skinName)}</span>
+              <a class="card-action" href="${escapeHtml(href)}">去 Studio 编辑 →</a>
             </div>
           `;
 

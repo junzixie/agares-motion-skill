@@ -1,8 +1,8 @@
 window.WARM_ORANGE_CATALOG = {
   "schemaVersion": 3,
   "name": "Agares Skill 组件动效库",
-  "version": "3.0.0",
-  "description": "高视觉密度 Canvas2D 动效组件库与 Agent Skill（36 款组件、4 套视觉世界观、A/B/C/D 四机位选镜、Alpha 透明通道 WebM 导出、scenes.json 批量连播与 9:16 安全区红线）",
+  "version": "5.4.0",
+  "description": "高视觉密度 Canvas2D 动效组件库与 Agent Skill（48 款组件、4 套视觉世界观、A/B/C/D 四机位选镜、Alpha 透明通道 WebM 导出、scenes.json 批量连播与 9:16 安全区红线）",
   "cameraSlots": [
     {
       "id": "A",
@@ -1446,6 +1446,422 @@ window.WARM_ORANGE_CATALOG = {
         "truthText": "改好字直接导出透明 WebM 叠剪映就够了",
         "subtitle": "别再迷信学 AE 了 改好字导出透明条叠剪映就够了",
         "subtitleHighlight": "叠剪映就够了"
+      }
+    },
+    {
+      "id": "37",
+      "type": "presenter-pip",
+      "name": "安全区真人画中画角标",
+      "group": "实操与代码演示",
+      "title": "安全区真人画中画角标 + 实时声波环 + 要点要点卡",
+      "desc": "融合原 03 套件安全区画中画模板：左侧大字口播要点逐项点亮，右侧安全区悬浮声波主讲角标与动态音频柱",
+      "cameraSlot": "A",
+      "recommendedThemes": [
+        "dark-cinema",
+        "warm-editorial",
+        "swiss-white"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "dark-cinema",
+      "heroFrame": 2.2,
+      "defaultData": {
+        "type": "presenter-pip",
+        "duration": 4,
+        "speakerName": "Agares 实测",
+        "roleBadge": "AI 实战口播 · 画中画",
+        "headline": "为什么普通提示词做不出电影感？",
+        "points": [
+          "开场 3 秒必抛反常识数据或强反差结论",
+          "每 3.5 秒切换一次机位与视觉锚点防划走",
+          "安全区避让抖音右侧点赞栏与底部文案区"
+        ],
+        "avatarLabel": "AG",
+        "subtitle": "安全区画中画配要点卡 真人口播和干货重点一眼看清",
+        "subtitleHighlight": "安全区画中画"
+      }
+    },
+    {
+      "id": "38",
+      "type": "kinetic-caption-pop",
+      "name": "爆款逐词高亮弹跳字幕卡",
+      "group": "章节落版与转场",
+      "title": "爆款逐词高亮弹跳字幕卡 + 荧光底色逐拍推进",
+      "desc": "融合原 03/05 竖屏节奏字幕模板：核心词组逐拍弹入，重音关键词自动扫过荧光高亮块，专治前 3 秒无记忆点",
+      "cameraSlot": "D",
+      "recommendedThemes": [
+        "swiss-white",
+        "dark-cinema",
+        "cyber-terminal"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "swiss-white",
+      "heroFrame": 1.4,
+      "defaultData": {
+        "type": "kinetic-caption-pop",
+        "duration": 2,
+        "kicker": "PUNCHLINE · 核心金句",
+        "words": [
+          "不要",
+          "再手敲",
+          "剪映",
+          "关键帧",
+          "直接",
+          "一键",
+          "出大片"
+        ],
+        "highlightWord": "关键帧",
+        "footnote": "每 0.22s 踩点弹跳高亮 · 透明底直接叠原片",
+        "subtitle": "别再傻傻手敲关键帧 直接用高亮节奏字卡一键出大片",
+        "subtitleHighlight": "一键出大片"
+      }
+    },
+    {
+      "id": "39",
+      "type": "code-diff-morph",
+      "name": "玻璃代码块红删绿增 Diff",
+      "group": "实操与代码演示",
+      "title": "玻璃 Mac 代码窗口 + 红删绿增 Diff 平滑形变对比",
+      "desc": "融合原 04/06 科技短视频代码形变镜头：红底旧实现划掉收缩，绿底新方案逐行扫光浮现，技术升级一眼秒懂",
+      "cameraSlot": "B",
+      "recommendedThemes": [
+        "cyber-terminal",
+        "dark-cinema",
+        "swiss-white"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "cyber-terminal",
+      "heroFrame": 2.4,
+      "defaultData": {
+        "type": "code-diff-morph",
+        "duration": 4.2,
+        "fileName": "motion-pipeline.ts",
+        "badge": "DIFF · 提速 12×",
+        "oldLines": [
+          "- setInterval(draw, 33) // 掉帧糊屏",
+          "- manualKeyframes.push(x, y) // 手调2小时",
+          "- exportFormat: 'gif' // 体积暴涨失真"
+        ],
+        "newLines": [
+          "+ renderAt(frame / 60) // 60fps 确定性锁帧",
+          "+ applyMotionSkill('#39', skin) // 10秒套用",
+          "+ exportMP4({ codec: 'avc1', alpha: true })"
+        ],
+        "summaryPill": "3 行声明式配置替代 2 小时手工关键帧",
+        "subtitle": "旧写法手敲两小时还掉帧 换成三行代码直接六十帧出片",
+        "subtitleHighlight": "三行代码"
+      }
+    },
+    {
+      "id": "40",
+      "type": "search-prompt-send",
+      "name": "AI 搜索打字发送与流式回答",
+      "group": "实操与代码演示",
+      "title": "AI 搜索框打字输入 + 光标点击发送 + 流式答案卡片涌出",
+      "desc": "融合原 04/06 软件实操检索动画：模拟真实打字输入提示词、鼠标飞入按压发送键、下方实时流出结构化结论",
+      "cameraSlot": "B",
+      "recommendedThemes": [
+        "swiss-white",
+        "dark-cinema",
+        "cyber-terminal"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "swiss-white",
+      "heroFrame": 2.6,
+      "defaultData": {
+        "type": "search-prompt-send",
+        "duration": 4.2,
+        "engineBadge": "AI PROMPT · 实操演示",
+        "promptText": "帮我给这段口播配齐 48 款动效里的四机位镜头并导 MP4",
+        "sendLabel": "发送 ↵",
+        "answers": [
+          "01 自动切分口播气口与黄金 3 秒开场钩子",
+          "02 锁定一套世界观并分配 A/B/C/D 零重复机位",
+          "03 浏览器离线混入拟音直出 1080p H.264 成片"
+        ],
+        "subtitle": "一句话发给 AI 自动选好机位配齐拟音直接导 MP4",
+        "subtitleHighlight": "一句话"
+      }
+    },
+    {
+      "id": "41",
+      "type": "agent-steps-live",
+      "name": "AI Agent 自主执行步骤树",
+      "group": "实操与代码演示",
+      "title": "AI Agent 多步工具调用树 + 实时耗时与绿标验收",
+      "desc": "融合原 04/06 Agent 自动化流程动效：竖向光轨串联 4 步工具调用，从运行态依次翻绿亮出毫秒级耗时",
+      "cameraSlot": "C",
+      "recommendedThemes": [
+        "dark-cinema",
+        "cyber-terminal",
+        "swiss-white"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "dark-cinema",
+      "heroFrame": 2.5,
+      "defaultData": {
+        "type": "agent-steps-live",
+        "duration": 4.2,
+        "agentTitle": "AGARES AGENT · 自主编排执行流",
+        "statusTag": "4 / 4 全部通过",
+        "steps": [
+          {
+            "tool": "read_script",
+            "desc": "拆解口播文案并识别 5 处情绪重拍",
+            "ms": "120ms"
+          },
+          {
+            "tool": "match_motion",
+            "desc": "从 48 款动效库匹配零重复四机位",
+            "ms": "240ms"
+          },
+          {
+            "tool": "mix_webaudio",
+            "desc": "程序化合成 Whoosh + Snap 电影拟音",
+            "ms": "310ms"
+          },
+          {
+            "tool": "export_mp4",
+            "desc": "浏览器硬件加速直出 60fps H.264",
+            "ms": "1.8s"
+          }
+        ],
+        "subtitle": "四步工具调用全自动跑通 每一环耗时和状态一目了然",
+        "subtitleHighlight": "全自动跑通"
+      }
+    },
+    {
+      "id": "42",
+      "type": "laptop-phone-showcase",
+      "name": "笔记本+手机双屏联动推镜",
+      "group": "缩略图墙与开场爆发",
+      "title": "MacBook + iPhone 跨端双设备联动推镜（支持拖入截图）",
+      "desc": "融合原 06 纯白软件宣传双端展示镜头：桌面端 16:9 与手机端 9:16 双机模弹簧推入，拖入产品截图即可自动贴屏",
+      "cameraSlot": "A",
+      "recommendedThemes": [
+        "swiss-white",
+        "dark-cinema",
+        "warm-editorial"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "swiss-white",
+      "heroFrame": 2.3,
+      "defaultData": {
+        "type": "laptop-phone-showcase",
+        "duration": 4.2,
+        "eyebrow": "CROSS-DEVICE SHOWCASE · 横竖双端",
+        "title": "一套工程 · 电脑横屏与手机竖屏同步出片",
+        "desktopTag": "16:9 横屏 · B站 / YouTube",
+        "mobileTag": "9:16 竖屏 · 抖音 / 视频号",
+        "pills": [
+          "支持拖入真机截图",
+          "内置安全区参考线",
+          "60fps 弹簧推镜"
+        ],
+        "subtitle": "一套工程同时拿下电脑横屏和手机竖屏 拖截图就能贴屏",
+        "subtitleHighlight": "横竖双端"
+      }
+    },
+    {
+      "id": "43",
+      "type": "imessage-thread",
+      "name": "手机聊天气泡流与正在输入",
+      "group": "对比与决策",
+      "title": "手机真实对话气泡流 + 正在输入三点动画 + 反转过稿",
+      "desc": "融合原 05 竖屏聊天对话模板：顶部联系人状态栏 + 三点跳动输入态切换成真气泡 + 底部结果横幅弹出",
+      "cameraSlot": "B",
+      "recommendedThemes": [
+        "warm-editorial",
+        "swiss-white",
+        "dark-cinema"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "warm-editorial",
+      "heroFrame": 2.7,
+      "defaultData": {
+        "type": "imessage-thread",
+        "duration": 4.2,
+        "contactName": "剪辑总监 · 老陈",
+        "statusText": "对方正在输入…",
+        "msg1": "客户临时要 5 条带数据动效的科技短视频，今晚能出吗？",
+        "msg2": "不用加班，我把口播塞进 Agares 动效库 10 分钟出片",
+        "msg3": "刚看完了！这动效质感完全不像套模板，客户直接秒过稿！",
+        "reactionBadge": "✓ 一次过稿 · 整晚省下 6 小时加班",
+        "subtitle": "临时加急五条动效视频 十分钟出片客户直接一次过稿",
+        "subtitleHighlight": "一次过稿"
+      }
+    },
+    {
+      "id": "44",
+      "type": "ink-sketch-callout",
+      "name": "手绘红圈与荧光笔划重点",
+      "group": "实操与代码演示",
+      "title": "编辑部手绘红圈 + 荧光笔划重点 + 曲线箭头便签贴纸",
+      "desc": "融合原 04/06 报纸批注动效：荧光笔顺滑扫过关键句、手绘红圈动态画圈锁定重点、手写曲线箭头配便签贴纸",
+      "cameraSlot": "B",
+      "recommendedThemes": [
+        "warm-editorial",
+        "swiss-white",
+        "dark-cinema"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "warm-editorial",
+      "heroFrame": 2.4,
+      "defaultData": {
+        "type": "ink-sketch-callout",
+        "duration": 4,
+        "docTitle": "2026 短视频制作效率实测 · 第 04 页",
+        "bodyLine1": "传统外包一条动效周期 2–3 天，改两句文案再等半天；",
+        "keyPhrase": "纯浏览器离线 10 秒套用出片",
+        "bodyLine2": "零安装、零水印，48 款组件全部支持透明底直接叠剪映。",
+        "stickerText": "实测省时 92%",
+        "arrowNote": "核心重点!",
+        "subtitle": "手绘红圈加荧光笔划出关键证据 观众一眼就能抓到核心重点",
+        "subtitleHighlight": "手绘红圈"
+      }
+    },
+    {
+      "id": "45",
+      "type": "polaroid-fan-stack",
+      "name": "拍立得卡片扇形翻涌展示",
+      "group": "缩略图墙与开场爆发",
+      "title": "三联拍立得照片扇形展开 + 焦距浮起与战绩戳记",
+      "desc": "融合原 05 拍立得/横滑卡轨动效：3 张高质感拍立得卡片从中央扇形展开并逐张点亮，中间主卡景深前移高亮",
+      "cameraSlot": "A",
+      "recommendedThemes": [
+        "warm-editorial",
+        "dark-cinema",
+        "swiss-white"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "warm-editorial",
+      "heroFrame": 2.3,
+      "defaultData": {
+        "type": "polaroid-fan-stack",
+        "duration": 4,
+        "eyebrow": "STORY REEL · 爆款拆解",
+        "heading": "一条百万播放视频背后的 3 个高光切片",
+        "cards": [
+          {
+            "tag": "01 · 开场钩子",
+            "title": "前 3 秒巨字强反差",
+            "date": "00:00 — 00:03",
+            "metric": "完播 +38%"
+          },
+          {
+            "tag": "02 · 实拍实证",
+            "title": "界面放大镜甩真证据",
+            "date": "00:12 — 00:20",
+            "metric": "收藏 ×2.4"
+          },
+          {
+            "tag": "03 · 反转收口",
+            "title": "划掉旧误区砸出底价",
+            "date": "00:35 — 00:42",
+            "metric": "转化 +61%"
+          }
+        ],
+        "subtitle": "三张拍立得扇形摊开 一条爆款视频的三个高光切片全看懂",
+        "subtitleHighlight": "三个高光切片"
+      }
+    },
+    {
+      "id": "46",
+      "type": "social-follow-card",
+      "name": "博主卡片光标点击关注爆发",
+      "group": "章节落版与转场",
+      "title": "博主动态卡片 + 模拟光标自动点击关注 + 点赞暴涨",
+      "desc": "融合原 05 X/社媒关注卡动效：2.0 秒高密度结尾/穿插镜头，光标精准点中关注按钮瞬间翻色并触发赞藏飙升",
+      "cameraSlot": "D",
+      "recommendedThemes": [
+        "dark-cinema",
+        "swiss-white",
+        "cyber-terminal"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "dark-cinema",
+      "heroFrame": 1.5,
+      "defaultData": {
+        "type": "social-follow-card",
+        "duration": 2,
+        "authorName": "Agares 实战笔记",
+        "handle": "@junzixie · MIT 开源",
+        "postText": "把 48 款高密度短视频动效全开源了，不用装软件打开网页直接导 MP4！",
+        "followBefore": "+ 关注",
+        "followAfter": "✓ 已关注",
+        "likesCount": 12840,
+        "bookmarksCount": 4620,
+        "subtitle": "觉得这套动效库实用 点个关注收藏下期继续发实战干货",
+        "subtitleHighlight": "点个关注"
+      }
+    },
+    {
+      "id": "47",
+      "type": "slot-machine-metric",
+      "name": "老虎机三列指标高速定格",
+      "group": "滚数与数据图表",
+      "title": "三列机械老虎机滚动槽 + 依次急停锁死核心战绩",
+      "desc": "融合原 04/05 老虎机滚轮与数据宫格模板：3 组独立机械滚筒高速翻滚并按左→中→右依次弹跳锁死，节奏感拉满",
+      "cameraSlot": "D",
+      "recommendedThemes": [
+        "cyber-terminal",
+        "dark-cinema",
+        "swiss-white"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "cyber-terminal",
+      "heroFrame": 1.5,
+      "defaultData": {
+        "type": "slot-machine-metric",
+        "duration": 2,
+        "eyebrow": "PERFORMANCE SLOT · 三项核心战绩",
+        "slots": [
+          {
+            "label": "动效组件",
+            "value": "48 款",
+            "sub": "MIT 免费开源"
+          },
+          {
+            "label": "导出帧率",
+            "value": "60 FPS",
+            "sub": "离线硬件加速"
+          },
+          {
+            "label": "单条成本",
+            "value": "¥0.00",
+            "sub": "浏览器零安装"
+          }
+        ],
+        "subtitle": "四十八款组件六十帧直出 单条成本直接干到零元",
+        "subtitleHighlight": "四十八款"
+      }
+    },
+    {
+      "id": "48",
+      "type": "cursor-click-tour",
+      "name": "模拟光标点击与快捷键提示",
+      "group": "实操与代码演示",
+      "title": "软件操作台自动光标演示 + 机械快捷键键帽 HUD（支持截图）",
+      "desc": "融合原 06 软件宣传自动光标与按键动效：光滑贝塞尔光标自动移动点击按钮、3D 键帽弹压演示快捷键、底部弹出完成提示",
+      "cameraSlot": "B",
+      "recommendedThemes": [
+        "swiss-white",
+        "cyber-terminal",
+        "dark-cinema"
+      ],
+      "supportsTransparent": true,
+      "defaultSkin": "swiss-white",
+      "heroFrame": 2.5,
+      "defaultData": {
+        "type": "cursor-click-tour",
+        "duration": 4.2,
+        "windowTitle": "Agares Motion Studio — 一键出片工作台",
+        "shortcutKey1": "Ctrl",
+        "shortcutKey2": "K",
+        "shortcutDesc": "唤起 48 款动效速搜",
+        "clickLabel": "导出 60fps H.264 MP4",
+        "toastText": "✓ 已完成 1080p 60fps 离线导出 · 耗时 1.8s",
+        "subtitle": "按下快捷键选好动效鼠标点一下 一点八秒离线导出高清成片",
+        "subtitleHighlight": "一点八秒"
       }
     }
   ]
