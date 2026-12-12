@@ -4796,17 +4796,17 @@
       const zoomBoost = 1 + 0.045 * easeInOut((localT - 0.8) / 2.2);
       const userImg = this.getUploadedImage(d);
 
-      // Header
+      // Header (extra top clearance so thumbnail badges #42 A 机位 never collide)
       ctx.save();
       ctx.globalAlpha = enterP;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = `900 ${isP ? 22 : 22}px ${MONO_FONT}`; ctx.fillStyle = skin.accent;
-      ctx.fillText(d.eyebrow || 'CROSS-DEVICE SHOWCASE · 横竖双端', W / 2, isP ? 200 : 88, W - 120);
-      ctx.font = `900 ${isP ? 46 : 52}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
-      ctx.fillText(d.title || '一套工程 · 电脑横屏与手机竖屏同步出片', W / 2, isP ? 268 : 146, W - 120);
+      ctx.fillText(d.eyebrow || 'CROSS-DEVICE SHOWCASE · 横竖双端', W / 2, isP ? 220 : 122, W - 180);
+      ctx.font = `900 ${isP ? 46 : 50}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
+      ctx.fillText(d.title || '一套工程 · 电脑横屏与手机竖屏同步出片', W / 2, isP ? 288 : 178, W - 140);
       ctx.restore();
 
-      const stageCy = isP ? H * 0.51 : H * 0.54;
+      const stageCy = isP ? H * 0.52 : H * 0.56;
       ctx.save();
       ctx.translate(W / 2, stageCy);
       ctx.scale(zoomBoost, zoomBoost);
@@ -4814,10 +4814,10 @@
 
       // 1. Laptop mockup
       const lapP = easeOutBack((localT - 0.12) / 0.55);
-      const lapW = isP ? 820 : 1020;
-      const lapH = isP ? 500 : 570;
+      const lapW = isP ? 820 : 1000;
+      const lapH = isP ? 500 : 545;
       const lapX = isP ? (W - lapW) / 2 - 40 : (W - lapW) / 2 - 140;
-      const lapY = isP ? 360 : 210;
+      const lapY = isP ? 380 : 238;
 
       ctx.save();
       ctx.globalAlpha = clamp01(lapP);
@@ -4854,10 +4854,10 @@
 
       // 2. Smartphone mockup overlapping right
       const phP = easeOutBack((localT - 0.5) / 0.55);
-      const phW = isP ? 340 : 320;
-      const phH = isP ? 620 : 590;
+      const phW = isP ? 340 : 310;
+      const phH = isP ? 620 : 565;
       const phX = isP ? W - phW - 86 : lapX + lapW - 85;
-      const phY = isP ? 680 : 250;
+      const phY = isP ? 690 : 268;
 
       ctx.save();
       ctx.globalAlpha = clamp01(phP);
@@ -5142,9 +5142,9 @@
       ctx.globalAlpha = enterP;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = `900 22px ${MONO_FONT}`; ctx.fillStyle = skin.accent;
-      ctx.fillText(d.eyebrow || 'STORY REEL · 爆款拆解', W / 2, isP ? 210 : 88, W - 120);
-      ctx.font = `900 ${isP ? 46 : 54}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
-      ctx.fillText(d.heading || '一条百万播放视频背后的 3 个高光切片', W / 2, isP ? 280 : 148, W - 120);
+      ctx.fillText(d.eyebrow || 'STORY REEL · 爆款拆解', W / 2, isP ? 224 : 122, W - 180);
+      ctx.font = `900 ${isP ? 46 : 50}px ${CN_FONT}`; ctx.fillStyle = skin.ink;
+      ctx.fillText(d.heading || '一条百万播放视频背后的 3 个高光切片', W / 2, isP ? 292 : 178, W - 140);
       ctx.restore();
 
       const cards = (Array.isArray(d.cards) && d.cards.length ? d.cards : [
@@ -5168,8 +5168,8 @@
           ? W / 2 + offset * 170 * fanP
           : W / 2 + offset * 475 * fanP;
         const ty = isP
-          ? 740 + (idx === 1 ? -40 * focusP : idx === 0 ? -150 : 180)
-          : 556 + Math.abs(offset) * 34 - (idx === 1 ? 26 * focusP : 0);
+          ? 756 + (idx === 1 ? -40 * focusP : idx === 0 ? -150 : 180)
+          : 576 + Math.abs(offset) * 32 - (idx === 1 ? 24 * focusP : 0);
         const angle = offset * (isP ? 0.14 : 0.11) * fanP;
         const scale = (idx === 1 ? 1.0 + 0.06 * focusP : 0.94) * clamp01(fanP + 0.15);
 
