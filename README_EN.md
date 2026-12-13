@@ -33,7 +33,6 @@ No build step required — open `index.html` directly in Chrome or Edge. Run the
 
 ```bash
 node scripts/verify_catalog.mjs
-node scripts/test_studio_unit.mjs
 ```
 
 ---
@@ -41,5 +40,4 @@ node scripts/test_studio_unit.mjs
 ## License & Attribution
 
 - Core project: **MIT License** (`Copyright (c) 2026 junzixie`, see [LICENSE](LICENSE)).
-- Offline MP4 muxer `assets/mediabunny.js`: unmodified **Mediabunny 1.66.4** (MPL-2.0, see [assets/MEDIABUNNY-LICENSE.txt](assets/MEDIABUNNY-LICENSE.txt)).
 - Selected scene layout concepts inspired by OrenCut Studio and independently rebuilt on a pure Canvas2D engine (MIT attribution preserved in [NOTICE](NOTICE)).

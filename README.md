@@ -105,13 +105,11 @@
 
 ```bash
 node scripts/verify_catalog.mjs
-node scripts/test_studio_unit.mjs
 ```
 
 ---
 
 ## 六、开源协议与致谢（License & Attribution）
 
-- 本项目主体基于 **MIT License** 开源（`Copyright (c) 2026 junzixie`，见 [LICENSE](LICENSE)）。
-- 浏览器离线 MP4 编码模块 `assets/mediabunny.js` 使用未修改的 **Mediabunny 1.66.4**（MPL-2.0，许可原文见 [assets/MEDIABUNNY-LICENSE.txt](assets/MEDIABUNNY-LICENSE.txt)）。
+- 本项目基于 **MIT License** 开源（`Copyright (c) 2026 junzixie`，见 [LICENSE](LICENSE)）。
 - 部分场景构图灵感借鉴自开源项目 OrenCut Studio 并以纯 Canvas2D 引擎独立重构实现，依据 MIT 协议保留原作者署名（`Copyright (c) 2026 FredTalk`，完整声明见 [NOTICE](NOTICE)）。
